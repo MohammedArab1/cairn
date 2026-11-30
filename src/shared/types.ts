@@ -1,7 +1,11 @@
 import type {
+  AddKnowledgeNodeInput,
   ApplyWritebackInput,
   ApplyWritebackResult,
   IntakeResponse,
+  KnowledgeDetail,
+  KnowledgeFilters,
+  KnowledgeSnapshot,
   LessonDeltaEvent,
   LessonGradeResult,
   LessonMessageResult,
@@ -121,6 +125,24 @@ export interface Api {
     due(): Promise<ReviewQueue>
     count(): Promise<number>
     grade(nodeId: string, answer: string): Promise<ReviewGradeResult>
+  }
+  knowledge: {
+    list(filters: KnowledgeFilters): Promise<KnowledgeSnapshot>
+    detail(nodeId: string): Promise<KnowledgeDetail | null>
+    updateLabel(nodeId: string, label: string): Promise<KnowledgeDetail>
+    mark(nodeId: string, result: 'pass' | 'partial' | 'fail'): Promise<KnowledgeDetail>
+    addNode(input: AddKnowledgeNodeInput): Promise<KnowledgeDetail>
+    addEdge(
+      fromId: string,
+      toId: string,
+      kind: 'prereq' | 'related'
+    ): Promise<KnowledgeDetail>
+    removeEdge(
+      fromId: string,
+      toId: string,
+      kind: 'prereq' | 'related'
+    ): Promise<KnowledgeDetail>
+    archive(nodeId: string): Promise<void>
   }
   app: {
     info(): Promise<AppInfo>

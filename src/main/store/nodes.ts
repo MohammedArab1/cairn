@@ -229,6 +229,17 @@ export function getDependents(db: Db, nodeId: string): string[] {
   return rows.map((row) => row.from_id)
 }
 
+export function getRelated(db: Db, nodeId: string): string[] {
+  const rows = db
+    .prepare("SELECT to_id FROM edges WHERE from_id = ? AND kind = 'related' ORDER BY to_id")
+    .all(nodeId) as Array<{ to_id: string }>
+  return rows.map((row) => row.to_id)
+}
+
+export function updateNodeLabel(db: Db, id: string, label: string): void {
+  db.prepare('UPDATE nodes SET label = ? WHERE id = ?').run(label, id)
+}
+
 export function prerequisiteClosure(db: Db, nodeId: string): KnowledgeNode[] {
   const rows = db
     .prepare(

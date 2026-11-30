@@ -32,6 +32,20 @@ const api: Api = {
     grade: (nodeId: string, answer: string) =>
       ipcRenderer.invoke(IPC.reviewsGrade, nodeId, answer)
   },
+  knowledge: {
+    list: (filters) => ipcRenderer.invoke(IPC.knowledgeList, filters),
+    detail: (nodeId: string) => ipcRenderer.invoke(IPC.knowledgeDetail, nodeId),
+    updateLabel: (nodeId: string, label: string) =>
+      ipcRenderer.invoke(IPC.knowledgeUpdateLabel, nodeId, label),
+    mark: (nodeId: string, result) =>
+      ipcRenderer.invoke(IPC.knowledgeMark, nodeId, result),
+    addNode: (input) => ipcRenderer.invoke(IPC.knowledgeAddNode, input),
+    addEdge: (fromId: string, toId: string, kind) =>
+      ipcRenderer.invoke(IPC.knowledgeAddEdge, fromId, toId, kind),
+    removeEdge: (fromId: string, toId: string, kind) =>
+      ipcRenderer.invoke(IPC.knowledgeRemoveEdge, fromId, toId, kind),
+    archive: (nodeId: string) => ipcRenderer.invoke(IPC.knowledgeArchive, nodeId)
+  },
   lessons: {
     workspace: (slug: string) => ipcRenderer.invoke(IPC.lessonsWorkspace, slug),
     open: (slug: string, stepId: string) => ipcRenderer.invoke(IPC.lessonsOpen, slug, stepId),

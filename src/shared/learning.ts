@@ -213,3 +213,75 @@ export interface ReviewGradePayload {
 export type ReviewGradeResult =
   | { ok: true; review: ReviewGradePayload }
   | { ok: false; error: AiError }
+
+export interface TopicRef {
+  slug: string
+  title: string
+}
+
+export interface KnowledgeNodeView {
+  id: string
+  label: string
+  topicSlug: string
+  topicTitle: string
+  status: string
+  confidence: number
+  lastResult: string | null
+  lastTestedAt: string | null
+  nextReviewAt: string | null
+  intervalDays: number
+  ease: number
+  evidenceCount: number
+  prereqCount: number
+  dependentCount: number
+  due: boolean
+}
+
+export interface GraphEdge {
+  from: string
+  to: string
+  kind: 'prereq' | 'related'
+}
+
+export interface KnowledgeSnapshot {
+  nodes: KnowledgeNodeView[]
+  edges: GraphEdge[]
+  topics: TopicRef[]
+}
+
+export interface KnowledgeFilters {
+  topicSlug?: string
+  status?: string
+  search?: string
+  dueOnly?: boolean
+}
+
+export interface KnowledgeEvidence {
+  id: number
+  kind: string
+  result: string
+  note: string | null
+  createdAt: string
+}
+
+export interface KnowledgeEdgeView {
+  id: string
+  label: string
+  kind: 'prereq' | 'related'
+}
+
+export interface KnowledgeDetail {
+  node: KnowledgeNodeView
+  evidence: KnowledgeEvidence[]
+  prereqs: KnowledgeEdgeView[]
+  related: KnowledgeEdgeView[]
+  question: string
+  rubric: string[]
+}
+
+export interface AddKnowledgeNodeInput {
+  label: string
+  topicSlug: string
+  prereqId?: string | null
+  relatedId?: string | null
+}

@@ -20,6 +20,14 @@ export const IPC = {
   reviewsDue: 'reviews:due',
   reviewsCount: 'reviews:count',
   reviewsGrade: 'reviews:grade',
+  knowledgeList: 'knowledge:list',
+  knowledgeDetail: 'knowledge:detail',
+  knowledgeUpdateLabel: 'knowledge:update-label',
+  knowledgeMark: 'knowledge:mark',
+  knowledgeAddNode: 'knowledge:add-node',
+  knowledgeAddEdge: 'knowledge:add-edge',
+  knowledgeRemoveEdge: 'knowledge:remove-edge',
+  knowledgeArchive: 'knowledge:archive',
   appInfo: 'app:info',
   appOpenDataFolder: 'app:open-data-folder'
 } as const

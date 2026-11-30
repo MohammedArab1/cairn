@@ -12,6 +12,8 @@ import type {
   LessonSendResult,
   LessonSessionView,
   LessonWorkspace,
+  KnowledgeDetail,
+  KnowledgeSnapshot,
   PlanResponse,
   ReviewGradeResult,
   ReviewQueue,
@@ -25,6 +27,16 @@ import { createProvider } from './ai/factory'
 import { beginLesson, gradeLesson, sendLessonMessage } from './ai/lessons'
 import { gradeReview } from './ai/reviews'
 import { applyWritebackSchema, planRequestSchema, savePlanSchema } from './ai/schemas'
+import {
+  addKnowledgeEdge,
+  addKnowledgeNode,
+  archiveKnowledgeNode,
+  knowledgeDetail,
+  knowledgeSnapshot,
+  markKnowledgeNode,
+  removeKnowledgeEdge,
+  updateKnowledgeLabel
+} from './store/knowledge'
 import { clearApiKey, encryptionAvailable, hasApiKey, setApiKey } from './keys'
 import { countPromptFiles, promptsTargetDir } from './prompts'
 import { dbInfo, getDataDir, getDb } from './store/db'
@@ -279,6 +291,98 @@ export function registerIpc(): void {
       }
     }
   )
+
+  const knowledgeFiltersSchema = z
+    .object({
+      topicSlug: z.string().max(120).optional(),
+      status: z.string().max(40).optional(),
+      search: z.string().max(200).optional(),
+      dueOnly: z.boolean().optional()
+    })
+    .default({})
+
+  const knowledgeNodeSchema = z.string().min(1).max(200)
+  const knowledgeLabelSchema = z.string().trim().min(3).max(220)
+  const knowledgeMarkSchema = z.enum(['pass', 'partial', 'fail'])
+  const knowledgeEdgeKindSchema = z.enum(['prereq', 'related'])
+  const knowledgeAddNodeSchema = z.object({
+    label: z.string().trim().min(3).max(220),
+    topicSlug: z.string().trim().min(1).max(120),
+    prereqId: z.string().min(1).max(200).nullable().optional(),
+    relatedId: z.string().min(1).max(200).nullable().optional()
+  })
+
+  ipcMain.handle(IPC.knowledgeList, (_event, input: unknown): KnowledgeSnapshot => {
+    return knowledgeSnapshot(getDb(), knowledgeFiltersSchema.parse(input ?? {}))
+  })
+
+  ipcMain.handle(IPC.knowledgeDetail, (_event, input: unknown): KnowledgeDetail | null => {
+    return knowledgeDetail(getDb(), knowledgeNodeSchema.parse(input))
+  })
+
+  ipcMain.handle(
+    IPC.knowledgeUpdateLabel,
+    (_event, nodeInput: unknown, labelInput: unknown): KnowledgeDetail => {
+      return updateKnowledgeLabel(
+        getDb(),
+        knowledgeNodeSchema.parse(nodeInput),
+        knowledgeLabelSchema.parse(labelInput)
+      )
+    }
+  )
+
+  ipcMain.handle(
+    IPC.knowledgeMark,
+    (_event, nodeInput: unknown, resultInput: unknown): KnowledgeDetail => {
+      return markKnowledgeNode(
+        getDb(),
+        knowledgeNodeSchema.parse(nodeInput),
+        knowledgeMarkSchema.parse(resultInput)
+      )
+    }
+  )
+
+  ipcMain.handle(IPC.knowledgeAddNode, (_event, input: unknown): KnowledgeDetail => {
+    return addKnowledgeNode(getDb(), knowledgeAddNodeSchema.parse(input))
+  })
+
+  ipcMain.handle(
+    IPC.knowledgeAddEdge,
+    (
+      _event,
+      fromInput: unknown,
+      toInput: unknown,
+      kindInput: unknown
+    ): KnowledgeDetail => {
+      return addKnowledgeEdge(
+        getDb(),
+        knowledgeNodeSchema.parse(fromInput),
+        knowledgeNodeSchema.parse(toInput),
+        knowledgeEdgeKindSchema.parse(kindInput)
+      )
+    }
+  )
+
+  ipcMain.handle(
+    IPC.knowledgeRemoveEdge,
+    (
+      _event,
+      fromInput: unknown,
+      toInput: unknown,
+      kindInput: unknown
+    ): KnowledgeDetail => {
+      return removeKnowledgeEdge(
+        getDb(),
+        knowledgeNodeSchema.parse(fromInput),
+        knowledgeNodeSchema.parse(toInput),
+        knowledgeEdgeKindSchema.parse(kindInput)
+      )
+    }
+  )
+
+  ipcMain.handle(IPC.knowledgeArchive, (_event, input: unknown): void => {
+    archiveKnowledgeNode(getDb(), knowledgeNodeSchema.parse(input))
+  })
 
   ipcMain.handle(IPC.appInfo, (): AppInfo => {
     const info = dbInfo()
