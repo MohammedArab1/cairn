@@ -16,6 +16,13 @@ const api: Api = {
     models: (settings?: Settings) => ipcRenderer.invoke(IPC.providerModels, settings),
     test: (settings?: Settings) => ipcRenderer.invoke(IPC.providerTest, settings)
   },
+  ai: {
+    intake: (topic: string) => ipcRenderer.invoke(IPC.aiIntake, topic),
+    plan: (input) => ipcRenderer.invoke(IPC.aiPlan, input)
+  },
+  topics: {
+    savePlan: (input) => ipcRenderer.invoke(IPC.topicsSavePlan, input)
+  },
   app: {
     info: () => ipcRenderer.invoke(IPC.appInfo),
     openDataFolder: () => ipcRenderer.invoke(IPC.appOpenDataFolder)

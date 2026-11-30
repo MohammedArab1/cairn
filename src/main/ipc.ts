@@ -1,13 +1,22 @@
 import { app, ipcMain, shell } from 'electron'
 import { randomUUID } from 'crypto'
+import { z } from 'zod'
 import { IPC } from '../shared/ipc'
 import { apiKeySchema, settingsSchema } from '../shared/schemas'
 import { FALLBACK_MODELS } from '../shared/fallback-models'
+import type {
+  IntakeResponse,
+  PlanResponse,
+  SavePlanResponse
+} from '../shared/learning'
 import type { AppInfo, KeyStatus, ModelsResult, SaveResult, Settings, TestResult } from '../shared/types'
+import { runIntake, runPlan, toAiError } from './ai/actions'
 import { createProvider } from './ai/factory'
+import { planRequestSchema, savePlanSchema } from './ai/schemas'
 import { clearApiKey, encryptionAvailable, hasApiKey, setApiKey } from './keys'
 import { countPromptFiles, promptsTargetDir } from './prompts'
-import { dbInfo, getDataDir } from './store/db'
+import { dbInfo, getDataDir, getDb } from './store/db'
+import { savePlan } from './store/plans'
 import { getSettings, setSettings } from './store/settings'
 
 function message(error: unknown): string {
@@ -95,6 +104,44 @@ export function registerIpc(): void {
       }
     } catch (error) {
       return { ok: false, message: message(error), latencyMs: Date.now() - started }
+    }
+  })
+
+  ipcMain.handle(IPC.aiIntake, async (_event, input: unknown): Promise<IntakeResponse> => {
+    try {
+      const topic = z.string().trim().min(2).max(500).parse(input)
+      const intake = await runIntake(getDb(), getSettings(), topic)
+      return { ok: true, intake }
+    } catch (error) {
+      return { ok: false, error: toAiError(error) }
+    }
+  })
+
+  ipcMain.handle(IPC.aiPlan, async (_event, input: unknown): Promise<PlanResponse> => {
+    try {
+      const request = planRequestSchema.parse(input)
+      const plan = await runPlan(getDb(), getSettings(), request)
+      return { ok: true, plan }
+    } catch (error) {
+      return { ok: false, error: toAiError(error) }
+    }
+  })
+
+  ipcMain.handle(IPC.topicsSavePlan, (_event, input: unknown): SavePlanResponse => {
+    try {
+      const parsed = savePlanSchema.parse(input)
+      const result = savePlan(getDb(), parsed)
+      return {
+        ok: true,
+        topic: {
+          slug: result.topic.slug,
+          title: result.topic.title,
+          stepCount: result.steps.length
+        },
+        warnings: result.warnings
+      }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
   })
 

@@ -6,6 +6,9 @@ export const IPC = {
   keyClear: 'key:clear',
   providerModels: 'provider:models',
   providerTest: 'provider:test',
+  aiIntake: 'ai:intake',
+  aiPlan: 'ai:plan',
+  topicsSavePlan: 'topics:save-plan',
   appInfo: 'app:info',
   appOpenDataFolder: 'app:open-data-folder'
 } as const

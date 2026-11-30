@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest'
+import { mockIntake, mockPlan } from '../src/main/ai/fixtures'
+import { extractJson } from '../src/main/ai/json'
+import {
+  intakeResultSchema,
+  planRequestSchema,
+  planResultSchema,
+  savePlanSchema
+} from '../src/main/ai/schemas'
+import type { PlanRequest, TopicBrief } from '../src/shared/learning'
+
+const topic = 'The Dhu al-Qarnayn debate'
+const intake = mockIntake(topic)
+const destination = intake.destinationOptions[1]
+const answers = intake.questions.map((question, index) => ({
+  questionId: question.id,
+  question: question.text,
+  answer: question.options[index % question.options.length]
+}))
+const request: PlanRequest = { topic, intake, destination, answers, sessionMinutes: 30 }
+const plan = mockPlan(request)
+const brief: TopicBrief = {
+  request: topic,
+  topicTitle: intake.topicTitle,
+  destination,
+  answers,
+  sessionMinutes: 30,
+  assumptions: intake.assumptions,
+  intake
+}
+
+describe('extractJson', () => {
+  it('parses a plain object', () => {
+    expect(extractJson('{"a":1}')).toEqual({ a: 1 })
+  })
+
+  it('parses a fenced code block', () => {
+    expect(extractJson('```json\n{"a":1}\n```')).toEqual({ a: 1 })
+  })
+
+  it('ignores prose around the object and braces inside strings', () => {
+    expect(extractJson('Here is the result: {"a":"} and {"} — done.')).toEqual({
+      a: '} and {'
+    })
+  })
+
+  it('throws when there is no object', () => {
+    expect(() => extractJson('no json here')).toThrow(/No JSON/)
+  })
+
+  it('throws when the object is not closed', () => {
+    expect(() => extractJson('{"a": 1')).toThrow(/not closed/)
+  })
+})
+
+describe('AI schemas', () => {
+  it('accepts a valid intake', () => {
+    const parsed = intakeResultSchema.safeParse(intake)
+    expect(parsed.success).toBe(true)
+  })
+
+  it('rejects an intake without exactly three questions', () => {
+    const bad = { ...intake, questions: intake.questions.slice(0, 2) }
+    expect(intakeResultSchema.safeParse(bad).success).toBe(false)
+  })
+
+  it('accepts a valid plan and request', () => {
+    expect(planResultSchema.safeParse(plan).success).toBe(true)
+    expect(planRequestSchema.safeParse(request).success).toBe(true)
+  })
+
+  it('rejects a plan with fewer than four steps', () => {
+    const bad = { steps: plan.steps.slice(0, 3) }
+    expect(planResultSchema.safeParse(bad).success).toBe(false)
+  })
+
+  it('rejects duplicate capability ids', () => {
+    const copy = JSON.parse(JSON.stringify(plan)) as typeof plan
+    copy.steps[1].capability.id = copy.steps[0].capability.id
+    expect(planResultSchema.safeParse(copy).success).toBe(false)
+  })
+
+  it('normalizes uppercase identifiers', () => {
+    const copy = JSON.parse(JSON.stringify(plan)) as typeof plan
+    copy.steps[0].capability.id = 'Test.Topic.Foundations'
+    const parsed = planResultSchema.parse(copy)
+    expect(parsed.steps[0].capability.id).toBe('test.topic.foundations')
+  })
+
+  it('accepts a save payload with a brief', () => {
+    const parsed = savePlanSchema.safeParse({ brief, steps: plan.steps })
+    expect(parsed.success).toBe(true)
+  })
+})

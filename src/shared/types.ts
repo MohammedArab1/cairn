@@ -1,3 +1,11 @@
+import type {
+  IntakeResponse,
+  PlanRequest,
+  PlanResponse,
+  SavePlanInput,
+  SavePlanResponse
+} from './learning'
+
 export type ProviderId = 'opencode-go' | 'openai-compatible' | 'mock'
 
 export interface Settings {
@@ -80,6 +88,13 @@ export interface Api {
   provider: {
     models(settings?: Settings): Promise<ModelsResult>
     test(settings?: Settings): Promise<TestResult>
+  }
+  ai: {
+    intake(topic: string): Promise<IntakeResponse>
+    plan(input: PlanRequest): Promise<PlanResponse>
+  }
+  topics: {
+    savePlan(input: SavePlanInput): Promise<SavePlanResponse>
   }
   app: {
     info(): Promise<AppInfo>

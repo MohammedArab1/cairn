@@ -1,8 +1,9 @@
 import { app } from 'electron'
+import { runIntake, runPlan } from './ai/actions'
 import { createProvider } from './ai/factory'
 import { encryptionAvailable, hasApiKey } from './keys'
 import { countPromptFiles, promptsTargetDir } from './prompts'
-import { dbInfo, getDataDir } from './store/db'
+import { dbInfo, getDataDir, getDb } from './store/db'
 import { getSettings } from './store/settings'
 
 function nodeSqliteAvailable(): boolean {
@@ -65,6 +66,34 @@ export async function runDoctor(): Promise<void> {
     }
   } catch (error) {
     report.models = {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error)
+    }
+  }
+
+  try {
+    const mockSettings = { ...settings, provider: 'mock' as const }
+    const intake = await runIntake(getDb(), mockSettings, 'The Dhu al-Qarnayn debate')
+    const plan = await runPlan(getDb(), mockSettings, {
+      topic: 'The Dhu al-Qarnayn debate',
+      intake,
+      destination: intake.destinationOptions[0],
+      answers: intake.questions.map((question) => ({
+        questionId: question.id,
+        question: question.text,
+        answer: question.options[0]
+      })),
+      sessionMinutes: 30
+    })
+    report.actions = {
+      ok: true,
+      intakeQuestions: intake.questions.length,
+      destinationOptions: intake.destinationOptions.length,
+      planSteps: plan.steps.length,
+      firstStep: plan.steps[0]?.title ?? null
+    }
+  } catch (error) {
+    report.actions = {
       ok: false,
       error: error instanceof Error ? error.message : String(error)
     }

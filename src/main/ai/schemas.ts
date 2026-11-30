@@ -1,0 +1,105 @@
+import { z } from 'zod'
+import type { IntakeResult, PlanResult, PlanCapability, TopicBrief } from '../../shared/learning'
+import type { PlanRequest, SavePlanInput } from '../../shared/learning'
+
+const identifier = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .regex(
+    /^[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*$/,
+    'Use lowercase letters, digits, dots, and hyphens only.'
+  )
+  .transform((value) => value.toLowerCase())
+
+export const destinationOptionSchema = z.object({
+  id: z.string().trim().min(1).max(40),
+  label: z.string().trim().min(3).max(160),
+  impliedDepth: z.enum(['overview', 'working', 'deep'])
+})
+
+export const intakeQuestionSchema = z.object({
+  id: z.string().trim().min(1).max(40),
+  text: z.string().trim().min(3).max(200),
+  options: z.array(z.string().trim().min(1).max(120)).min(2).max(6)
+})
+
+export const intakeResultSchema: z.ZodType<IntakeResult> = z.object({
+  topicTitle: z.string().trim().min(2).max(120),
+  destinationOptions: z.array(destinationOptionSchema).min(2).max(3),
+  questions: z.array(intakeQuestionSchema).length(3),
+  assumptions: z.string().trim().min(3).max(300)
+})
+
+export const planCapabilitySchema: z.ZodType<PlanCapability> = z.object({
+  id: identifier,
+  label: z.string().trim().min(3).max(220),
+  prereqs: z.array(identifier).max(12).default([]),
+  related: z.array(identifier).max(12).default([])
+})
+
+export const planTestSchema = z.object({
+  kind: z.string().trim().min(1).max(40).default('free-response'),
+  prompt: z.string().trim().min(5).max(800),
+  rubric: z.array(z.string().trim().min(1).max(300)).min(1).max(8)
+})
+
+export const planStepSchema = z.object({
+  title: z.string().trim().min(2).max(140),
+  capability: planCapabilitySchema,
+  test: planTestSchema
+})
+
+export const planResultSchema: z.ZodType<PlanResult> = z
+  .object({
+    steps: z.array(planStepSchema).min(4).max(8)
+  })
+  .superRefine((value, context) => {
+    const seen = new Set<string>()
+    value.steps.forEach((step, index) => {
+      if (seen.has(step.capability.id)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['steps', index, 'capability', 'id'],
+          message: `Duplicate capability id: ${step.capability.id}`
+        })
+      }
+      seen.add(step.capability.id)
+    })
+  })
+
+export const answerSchema = z.object({
+  questionId: z.string().trim().min(1).max(40),
+  question: z.string().trim().min(1).max(200),
+  answer: z.string().trim().min(1).max(400)
+})
+
+export const planRequestSchema: z.ZodType<PlanRequest> = z.object({
+  topic: z.string().trim().min(2).max(500),
+  intake: intakeResultSchema,
+  destination: destinationOptionSchema,
+  answers: z.array(answerSchema).min(1).max(6),
+  sessionMinutes: z.number().int().min(5).max(240)
+})
+
+export const topicBriefSchema: z.ZodType<TopicBrief> = z.object({
+  request: z.string().trim().min(2).max(500),
+  topicTitle: z.string().trim().min(2).max(120),
+  destination: destinationOptionSchema,
+  answers: z.array(answerSchema).min(1).max(6),
+  sessionMinutes: z.number().int().min(5).max(240),
+  assumptions: z.string().trim().max(300),
+  intake: intakeResultSchema
+})
+
+export const savePlanSchema: z.ZodType<SavePlanInput> = z.object({
+  brief: topicBriefSchema,
+  steps: z.array(planStepSchema).min(1).max(12)
+})
+
+export function formatIssues(error: z.ZodError): string {
+  return error.issues
+    .map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`)
+    .join('; ')
+}
