@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Sidebar } from './components/Sidebar'
 import { useUi, type Route } from './lib/ui'
 import Home from './routes/Home'
@@ -31,7 +32,20 @@ function renderRoute(route: Route): React.JSX.Element {
 
 export default function App(): React.JSX.Element {
   const route = useUi((state) => state.route)
+  const setRoute = useUi((state) => state.setRoute)
   const wide = route === 'learn' || route === 'knowledge'
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent): void => {
+      if ((event.metaKey || event.ctrlKey) && event.key === ',') {
+        event.preventDefault()
+        setRoute('settings')
+      }
+    }
+
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [setRoute])
 
   return (
     <div className="flex h-full">

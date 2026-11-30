@@ -68,6 +68,14 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
     app.exit(1)
   }
 
+  const consoleErrors: string[] = []
+  window.webContents.on('console-message', (details) => {
+    const record = details as unknown as { level?: unknown; message?: unknown }
+    if (record.level === 'error' || record.level === 3 || record.level === '3') {
+      consoleErrors.push(String(record.message ?? ''))
+    }
+  })
+
   const evaluate = <T>(code: string): Promise<T> =>
     window.webContents.executeJavaScript(code) as Promise<T>
 
@@ -172,6 +180,17 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
         )
         console.log('settings:', JSON.stringify(settingsState))
         await capture('cairn-smoke-settings.png')
+
+        await evaluate<boolean>(
+          `(() => {
+            const main = document.querySelector('main')
+            if (!(main instanceof HTMLElement)) return false
+            main.scrollTop = main.scrollHeight
+            return true
+          })()`
+        )
+        await new Promise((resolve) => setTimeout(resolve, 400))
+        await capture('cairn-smoke-settings-data.png')
 
         if (!isMockFlow) {
           app.quit()
@@ -925,6 +944,12 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
         )
         if (!lessonReopened) {
           fail('the recommendation did not open the topic')
+          return
+        }
+
+        if (consoleErrors.length > 0) {
+          console.log('console errors:', JSON.stringify(consoleErrors.slice(0, 5)))
+          fail('the renderer logged console errors')
           return
         }
 

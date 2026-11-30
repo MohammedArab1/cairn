@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type {
   KnowledgeDetail as KnowledgeDetailData,
   KnowledgeNodeView,
@@ -44,6 +44,26 @@ export default function Knowledge(): React.JSX.Element {
   const [addPrereq, setAddPrereq] = useState('')
   const [addBusy, setAddBusy] = useState(false)
   const [addError, setAddError] = useState<string | null>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent): void => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        if (addOpen) return
+        event.preventDefault()
+        searchRef.current?.focus()
+      }
+
+      if (event.key === 'Escape') {
+        setAddOpen(false)
+        setSelectedId(null)
+        setDetail(null)
+      }
+    }
+
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [addOpen])
 
   useEffect(() => {
     let cancelled = false
@@ -192,6 +212,7 @@ export default function Knowledge(): React.JSX.Element {
         <label className="min-w-[180px] flex-1">
           <span className="text-[11px] uppercase tracking-[0.12em] text-muted">Search</span>
           <input
+            ref={searchRef}
             data-testid="knowledge-search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
