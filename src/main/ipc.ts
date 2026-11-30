@@ -1,0 +1,124 @@
+import { app, ipcMain, shell } from 'electron'
+import { randomUUID } from 'crypto'
+import { IPC } from '../shared/ipc'
+import { apiKeySchema, settingsSchema } from '../shared/schemas'
+import { FALLBACK_MODELS } from '../shared/fallback-models'
+import type { AppInfo, KeyStatus, ModelsResult, SaveResult, Settings, TestResult } from '../shared/types'
+import { createProvider } from './ai/factory'
+import { clearApiKey, encryptionAvailable, hasApiKey, setApiKey } from './keys'
+import { countPromptFiles, promptsTargetDir } from './prompts'
+import { dbInfo, getDataDir } from './store/db'
+import { getSettings, setSettings } from './store/settings'
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function parseSettings(input: unknown): Settings {
+  return input === undefined ? getSettings() : settingsSchema.parse(input)
+}
+
+function nodeSqliteAvailable(): boolean {
+  const getBuiltin = (process as NodeJS.Process & { getBuiltinModule?: (id: string) => unknown })
+    .getBuiltinModule
+  const builtin = getBuiltin?.('node:sqlite') as { DatabaseSync?: unknown } | undefined
+  return Boolean(builtin?.DatabaseSync)
+}
+
+export function registerIpc(): void {
+  ipcMain.handle(IPC.settingsGet, (): Settings => getSettings())
+
+  ipcMain.handle(IPC.settingsSet, (_event, input: unknown): SaveResult => {
+    try {
+      return { ok: true, settings: setSettings(input) }
+    } catch (error) {
+      return { ok: false, error: message(error) }
+    }
+  })
+
+  ipcMain.handle(
+    IPC.keyStatus,
+    async (): Promise<KeyStatus> => ({
+      hasKey: hasApiKey(),
+      encryptionAvailable: await encryptionAvailable()
+    })
+  )
+
+  ipcMain.handle(IPC.keySet, async (_event, input: unknown): Promise<SaveResult> => {
+    try {
+      await setApiKey(apiKeySchema.parse(input))
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, error: message(error) }
+    }
+  })
+
+  ipcMain.handle(IPC.keyClear, (): SaveResult => {
+    try {
+      clearApiKey()
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, error: message(error) }
+    }
+  })
+
+  ipcMain.handle(IPC.providerModels, async (_event, input: unknown): Promise<ModelsResult> => {
+    try {
+      const settings = parseSettings(input)
+      const provider = await createProvider(settings, { sessionId: randomUUID() })
+      return { models: await provider.listModels() }
+    } catch (error) {
+      return { models: [...FALLBACK_MODELS], error: message(error) }
+    }
+  })
+
+  ipcMain.handle(IPC.providerTest, async (_event, input: unknown): Promise<TestResult> => {
+    const started = Date.now()
+
+    try {
+      const settings = parseSettings(input)
+      const provider = await createProvider(settings, { requireKey: true, sessionId: randomUUID() })
+      const model = settings.provider === 'mock' ? 'mock-1' : settings.model
+      const response = await provider.chat({
+        model,
+        messages: [{ role: 'user', content: 'Reply with the single word: OK' }],
+        maxTokens: 16,
+        temperature: 0
+      })
+
+      return {
+        ok: true,
+        message: 'Connected',
+        latencyMs: Date.now() - started,
+        model,
+        reply: response.text.trim().slice(0, 200)
+      }
+    } catch (error) {
+      return { ok: false, message: message(error), latencyMs: Date.now() - started }
+    }
+  })
+
+  ipcMain.handle(IPC.appInfo, (): AppInfo => {
+    const info = dbInfo()
+
+    return {
+      version: app.getVersion(),
+      electron: process.versions.electron ?? '',
+      node: process.versions.node,
+      chrome: process.versions.chrome ?? '',
+      platform: `${process.platform}-${process.arch}`,
+      dataDir: getDataDir(),
+      dbPath: info.path,
+      dbVersion: info.version,
+      dbTables: info.tables,
+      sqliteDriver: 'better-sqlite3',
+      nodeSqlite: nodeSqliteAvailable(),
+      promptsDir: promptsTargetDir(),
+      promptCount: countPromptFiles()
+    }
+  })
+
+  ipcMain.handle(IPC.appOpenDataFolder, async (): Promise<void> => {
+    await shell.openPath(getDataDir())
+  })
+}
