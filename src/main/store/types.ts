@@ -1,3 +1,5 @@
+import type { TopicBrief } from '../../shared/learning'
+
 export type EvidenceKind = 'self-report' | 'placement' | 'lesson' | 'review'
 export type EvidenceResult = 'pass' | 'partial' | 'fail'
 export type NodeStatus = 'unknown' | 'learning' | 'known' | 'decayed'
@@ -95,6 +97,7 @@ export interface Topic {
   depth: string | null
   sessionMinutes: number | null
   status: string
+  brief: TopicBrief | null
   createdAt: string
 }
 
@@ -106,6 +109,7 @@ export interface NewTopic {
   depth?: string | null
   sessionMinutes?: number | null
   status?: string
+  brief?: TopicBrief | null
   createdAt?: string
 }
 

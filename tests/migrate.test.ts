@@ -9,7 +9,7 @@ import { openDatabaseAt } from '../src/main/store/sqlite'
 import { tempDir, testDb } from './helpers'
 
 describe('migrations', () => {
-  it('creates schema version 1 with ten tables', () => {
+  it('creates schema version 2 with ten tables', () => {
     const db = testDb()
     const version = db.prepare('PRAGMA user_version').get() as { user_version: number }
     const tables = db
@@ -18,16 +18,22 @@ describe('migrations', () => {
       )
       .get() as { count: number }
 
-    expect(version.user_version).toBe(1)
+    expect(version.user_version).toBe(2)
     expect(tables.count).toBe(10)
   })
 
   it('is idempotent', () => {
     const db = testDb()
     const result = runMigrations(db, migrations)
-    expect(result.from).toBe(1)
-    expect(result.to).toBe(1)
+    expect(result.from).toBe(2)
+    expect(result.to).toBe(2)
     expect(listNodes(db)).toHaveLength(0)
+  })
+
+  it('adds the topic brief column', () => {
+    const db = testDb()
+    const columns = db.prepare('PRAGMA table_info(topics)').all() as Array<{ name: string }>
+    expect(columns.map((column) => column.name)).toContain('brief')
   })
 
   it('seeds a profile row', () => {

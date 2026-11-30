@@ -1,3 +1,4 @@
+import type { TopicBrief } from '../../shared/learning'
 import type { Db } from './sqlite'
 import { parseJson } from './json'
 import type { NewStep, NewTopic, PlanStep, Topic } from './types'
@@ -10,6 +11,7 @@ interface TopicRow {
   depth: string | null
   session_minutes: number | null
   status: string
+  brief: string
   created_at: string
 }
 
@@ -28,6 +30,9 @@ interface StepRow {
 
 function mapTopic(row: unknown): Topic {
   const item = row as TopicRow
+  const brief = parseJson<TopicBrief | null>(item.brief, null)
+  const hasBrief = brief !== null && typeof brief === 'object' && Object.keys(brief).length > 0
+
   return {
     slug: item.slug,
     title: item.title,
@@ -36,6 +41,7 @@ function mapTopic(row: unknown): Topic {
     depth: item.depth,
     sessionMinutes: item.session_minutes === null ? null : Number(item.session_minutes),
     status: item.status,
+    brief: hasBrief ? brief : null,
     createdAt: item.created_at
   }
 }
@@ -62,15 +68,16 @@ export function createTopic(db: Db, input: NewTopic): Topic {
   const createdAt = input.createdAt ?? new Date().toISOString()
 
   db.prepare(
-    `INSERT INTO topics (slug, title, goal, destination, depth, session_minutes, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO topics (slug, title, goal, destination, depth, session_minutes, status, brief, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(slug) DO UPDATE SET
        title = excluded.title,
        goal = excluded.goal,
        destination = excluded.destination,
        depth = excluded.depth,
        session_minutes = excluded.session_minutes,
-       status = excluded.status`
+       status = excluded.status,
+       brief = excluded.brief`
   ).run(
     input.slug,
     input.title,
@@ -79,6 +86,7 @@ export function createTopic(db: Db, input: NewTopic): Topic {
     input.depth ?? null,
     input.sessionMinutes ?? null,
     input.status ?? 'active',
+    JSON.stringify(input.brief ?? null),
     createdAt
   )
 
