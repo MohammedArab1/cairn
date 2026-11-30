@@ -46,6 +46,12 @@ const api: Api = {
       ipcRenderer.invoke(IPC.knowledgeRemoveEdge, fromId, toId, kind),
     archive: (nodeId: string) => ipcRenderer.invoke(IPC.knowledgeArchive, nodeId)
   },
+  placement: {
+    start: (topicSlug: string) => ipcRenderer.invoke(IPC.placementStart, topicSlug),
+    answer: (sessionId: string, answer: string) =>
+      ipcRenderer.invoke(IPC.placementAnswer, sessionId, answer),
+    stop: (sessionId: string) => ipcRenderer.invoke(IPC.placementStop, sessionId)
+  },
   lessons: {
     workspace: (slug: string) => ipcRenderer.invoke(IPC.lessonsWorkspace, slug),
     open: (slug: string, stepId: string) => ipcRenderer.invoke(IPC.lessonsOpen, slug, stepId),

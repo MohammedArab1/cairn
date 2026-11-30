@@ -285,3 +285,53 @@ export interface AddKnowledgeNodeInput {
   prereqId?: string | null
   relatedId?: string | null
 }
+
+export interface PlacementCandidateView {
+  nodeId: string
+  label: string
+  prompt: string
+  rubric: string[]
+}
+
+export interface PlacementResultItem {
+  nodeId: string
+  label: string
+  result: 'pass' | 'partial' | 'fail'
+}
+
+export interface PlacementSummary {
+  known: string[]
+  unknown: string[]
+  assessed: number
+}
+
+export interface PlacementView {
+  sessionId: string
+  topicSlug: string
+  topicTitle: string
+  question: PlacementCandidateView | null
+  asked: number
+  maxQuestions: number
+  done: boolean
+  results: PlacementResultItem[]
+  summary: PlacementSummary | null
+}
+
+export interface PlacementGrade {
+  result: 'pass' | 'partial' | 'fail'
+  feedback: string
+  missedPoints: string[]
+  evidenceNote: string
+}
+
+export type PlacementStartResult =
+  | { ok: true; view: PlacementView }
+  | { ok: false; error: string }
+
+export type PlacementAnswerResult =
+  | { ok: true; grade: PlacementGrade; view: PlacementView }
+  | { ok: false; error: AiError }
+
+export type PlacementStopResult =
+  | { ok: true; view: PlacementView }
+  | { ok: false; error: string }

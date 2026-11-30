@@ -14,6 +14,9 @@ import type {
   LessonWorkspace,
   KnowledgeDetail,
   KnowledgeSnapshot,
+  PlacementAnswerResult,
+  PlacementStartResult,
+  PlacementStopResult,
   PlanResponse,
   ReviewGradeResult,
   ReviewQueue,
@@ -25,6 +28,7 @@ import { runIntake, runPlan } from './ai/actions'
 import { toAiError } from './ai/errors'
 import { createProvider } from './ai/factory'
 import { beginLesson, gradeLesson, sendLessonMessage } from './ai/lessons'
+import { answerPlacement, startPlacement, stopPlacement } from './ai/placement'
 import { gradeReview } from './ai/reviews'
 import { applyWritebackSchema, planRequestSchema, savePlanSchema } from './ai/schemas'
 import {
@@ -382,6 +386,36 @@ export function registerIpc(): void {
 
   ipcMain.handle(IPC.knowledgeArchive, (_event, input: unknown): void => {
     archiveKnowledgeNode(getDb(), knowledgeNodeSchema.parse(input))
+  })
+
+  ipcMain.handle(
+    IPC.placementStart,
+    (_event, input: unknown): PlacementStartResult => {
+      const topicSlug = z.string().trim().min(1).max(120).parse(input)
+      return startPlacement(getDb(), topicSlug)
+    }
+  )
+
+  ipcMain.handle(
+    IPC.placementAnswer,
+    async (
+      _event,
+      sessionInput: unknown,
+      answerInput: unknown
+    ): Promise<PlacementAnswerResult> => {
+      try {
+        const sessionId = z.string().min(1).max(120).parse(sessionInput)
+        const answer = z.string().trim().min(1).max(8000).parse(answerInput)
+        return await answerPlacement(getDb(), getSettings(), sessionId, answer)
+      } catch (error) {
+        return { ok: false, error: toAiError(error) }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC.placementStop, (_event, input: unknown): PlacementStopResult => {
+    const sessionId = z.string().min(1).max(120).parse(input)
+    return stopPlacement(sessionId)
   })
 
   ipcMain.handle(IPC.appInfo, (): AppInfo => {

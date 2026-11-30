@@ -12,6 +12,9 @@ import type {
   LessonSendResult,
   LessonSessionView,
   LessonWorkspace,
+  PlacementAnswerResult,
+  PlacementStartResult,
+  PlacementStopResult,
   PlanRequest,
   PlanResponse,
   ReviewGradeResult,
@@ -143,6 +146,11 @@ export interface Api {
       kind: 'prereq' | 'related'
     ): Promise<KnowledgeDetail>
     archive(nodeId: string): Promise<void>
+  }
+  placement: {
+    start(topicSlug: string): Promise<PlacementStartResult>
+    answer(sessionId: string, answer: string): Promise<PlacementAnswerResult>
+    stop(sessionId: string): Promise<PlacementStopResult>
   }
   app: {
     info(): Promise<AppInfo>

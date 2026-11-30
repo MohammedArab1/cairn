@@ -28,6 +28,9 @@ export const IPC = {
   knowledgeAddEdge: 'knowledge:add-edge',
   knowledgeRemoveEdge: 'knowledge:remove-edge',
   knowledgeArchive: 'knowledge:archive',
+  placementStart: 'placement:start',
+  placementAnswer: 'placement:answer',
+  placementStop: 'placement:stop',
   appInfo: 'app:info',
   appOpenDataFolder: 'app:open-data-folder'
 } as const
