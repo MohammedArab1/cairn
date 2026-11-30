@@ -1,5 +1,5 @@
 import { app } from 'electron'
-import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'fs'
 import { join } from 'path'
 
 export const PROMPT_FILES = [
@@ -43,4 +43,10 @@ export function countPromptFiles(): number {
   } catch {
     return 0
   }
+}
+
+export function readPromptFile(name: string): string {
+  const target = join(promptsTargetDir(), `${name}.md`)
+  if (existsSync(target)) return readFileSync(target, 'utf8')
+  return readFileSync(join(promptsSourceDir(), `${name}.md`), 'utf8')
 }

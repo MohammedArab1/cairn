@@ -92,3 +92,89 @@ export interface SavedTopic {
 export type SavePlanResponse =
   | { ok: true; topic: SavedTopic; warnings: string[] }
   | { ok: false; error: string }
+
+export interface TopicSummary {
+  slug: string
+  title: string
+  status: string
+  stepCount: number
+  passedCount: number
+  activeStepId: string | null
+  createdAt: string
+}
+
+export interface LessonStep {
+  id: string
+  position: number
+  title: string
+  capabilityId: string | null
+  status: string
+  test: PlanTest
+}
+
+export interface LessonMessage {
+  id: number
+  role: 'user' | 'assistant' | 'system'
+  content: string
+  createdAt: string
+}
+
+export interface LessonWorkspace {
+  topic: { slug: string; title: string }
+  steps: LessonStep[]
+  activeStepId: string | null
+  progress: { passed: number; total: number }
+}
+
+export interface LessonSessionView {
+  sessionId: string
+  topic: { slug: string; title: string }
+  step: LessonStep
+  messages: LessonMessage[]
+}
+
+export type LessonMessageResult =
+  | { ok: true; message: LessonMessage }
+  | { ok: false; error: AiError }
+
+export type LessonSendResult =
+  | { ok: true; userMessage: LessonMessage; assistantMessage: LessonMessage }
+  | { ok: false; error: AiError }
+
+export interface GradePayload {
+  result: 'pass' | 'partial' | 'fail'
+  feedback: string
+  missedPoints: string[]
+  evidenceNote: string
+  firstAttempt: boolean
+  stepStatus: string
+}
+
+export interface WritebackProposal {
+  profileUpdates: Array<{ field: string; value: unknown; reason?: string }>
+  suggestedNodes: Array<{
+    id: string
+    label: string
+    prereqs: string[]
+    related: string[]
+  }>
+  planAdjustments: Array<{ stepId: string; action: string; reason: string }>
+}
+
+export type LessonGradeResult =
+  | { ok: true; grade: GradePayload; writeback: WritebackProposal | null }
+  | { ok: false; error: AiError }
+
+export interface ApplyWritebackInput {
+  topicSlug: string
+  proposal: WritebackProposal
+}
+
+export type ApplyWritebackResult =
+  | { ok: true; applied: number; warnings: string[] }
+  | { ok: false; error: string }
+
+export interface LessonDeltaEvent {
+  sessionId: string
+  delta: string
+}

@@ -5,17 +5,32 @@ import { IPC } from '../shared/ipc'
 import { apiKeySchema, settingsSchema } from '../shared/schemas'
 import { FALLBACK_MODELS } from '../shared/fallback-models'
 import type {
+  ApplyWritebackResult,
   IntakeResponse,
+  LessonGradeResult,
+  LessonMessageResult,
+  LessonSendResult,
+  LessonSessionView,
+  LessonWorkspace,
   PlanResponse,
-  SavePlanResponse
+  SavePlanResponse,
+  TopicSummary
 } from '../shared/learning'
 import type { AppInfo, KeyStatus, ModelsResult, SaveResult, Settings, TestResult } from '../shared/types'
-import { runIntake, runPlan, toAiError } from './ai/actions'
+import { runIntake, runPlan } from './ai/actions'
+import { toAiError } from './ai/errors'
 import { createProvider } from './ai/factory'
-import { planRequestSchema, savePlanSchema } from './ai/schemas'
+import { beginLesson, gradeLesson, sendLessonMessage } from './ai/lessons'
+import { applyWritebackSchema, planRequestSchema, savePlanSchema } from './ai/schemas'
 import { clearApiKey, encryptionAvailable, hasApiKey, setApiKey } from './keys'
 import { countPromptFiles, promptsTargetDir } from './prompts'
 import { dbInfo, getDataDir, getDb } from './store/db'
+import {
+  applyWriteback,
+  getLessonWorkspace,
+  listTopicSummaries,
+  openLessonSession
+} from './store/lessons'
 import { savePlan } from './store/plans'
 import { getSettings, setSettings } from './store/settings'
 
@@ -144,6 +159,100 @@ export function registerIpc(): void {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
   })
+
+  ipcMain.handle(IPC.topicsList, (): TopicSummary[] => listTopicSummaries(getDb()))
+
+  ipcMain.handle(
+    IPC.lessonsWorkspace,
+    (_event, input: unknown): LessonWorkspace | null => {
+      const slug = z.string().trim().min(1).max(120).parse(input)
+      return getLessonWorkspace(getDb(), slug)
+    }
+  )
+
+  ipcMain.handle(
+    IPC.lessonsOpen,
+    (_event, slugInput: unknown, stepInput: unknown): LessonSessionView => {
+      const slug = z.string().trim().min(1).max(120).parse(slugInput)
+      const stepId = z.string().trim().min(1).max(200).parse(stepInput)
+      return openLessonSession(getDb(), slug, stepId)
+    }
+  )
+
+  ipcMain.handle(
+    IPC.lessonsBegin,
+    async (event, input: unknown): Promise<LessonMessageResult> => {
+      try {
+        const sessionId = z.string().min(1).max(120).parse(input)
+        const message = await beginLesson(getDb(), getSettings(), sessionId, (delta) => {
+          if (!event.sender.isDestroyed()) {
+            event.sender.send(IPC.lessonDelta, { sessionId, delta })
+          }
+        })
+        return { ok: true, message }
+      } catch (error) {
+        return { ok: false, error: toAiError(error) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC.lessonsSend,
+    async (
+      event,
+      sessionInput: unknown,
+      contentInput: unknown
+    ): Promise<LessonSendResult> => {
+      try {
+        const sessionId = z.string().min(1).max(120).parse(sessionInput)
+        const content = z.string().trim().min(1).max(8000).parse(contentInput)
+        const result = await sendLessonMessage(
+          getDb(),
+          getSettings(),
+          sessionId,
+          content,
+          (delta) => {
+            if (!event.sender.isDestroyed()) {
+              event.sender.send(IPC.lessonDelta, { sessionId, delta })
+            }
+          }
+        )
+        return { ok: true, ...result }
+      } catch (error) {
+        return { ok: false, error: toAiError(error) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC.lessonsGrade,
+    async (
+      _event,
+      sessionInput: unknown,
+      answerInput: unknown
+    ): Promise<LessonGradeResult> => {
+      try {
+        const sessionId = z.string().min(1).max(120).parse(sessionInput)
+        const answer = z.string().trim().min(1).max(8000).parse(answerInput)
+        const result = await gradeLesson(getDb(), getSettings(), sessionId, answer)
+        return { ok: true, grade: result.grade, writeback: result.writeback }
+      } catch (error) {
+        return { ok: false, error: toAiError(error) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC.lessonsApplyWriteback,
+    (_event, input: unknown): ApplyWritebackResult => {
+      try {
+        const parsed = applyWritebackSchema.parse(input)
+        return applyWriteback(getDb(), parsed)
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : String(error) }
+      }
+    }
+  )
 
   ipcMain.handle(IPC.appInfo, (): AppInfo => {
     const info = dbInfo()

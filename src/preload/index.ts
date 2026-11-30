@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { IpcRendererEvent } from 'electron'
 import { IPC } from '../shared/ipc'
+import type { LessonDeltaEvent } from '../shared/learning'
 import type { Api, Settings } from '../shared/types'
 
 const api: Api = {
@@ -21,7 +23,24 @@ const api: Api = {
     plan: (input) => ipcRenderer.invoke(IPC.aiPlan, input)
   },
   topics: {
+    list: () => ipcRenderer.invoke(IPC.topicsList),
     savePlan: (input) => ipcRenderer.invoke(IPC.topicsSavePlan, input)
+  },
+  lessons: {
+    workspace: (slug: string) => ipcRenderer.invoke(IPC.lessonsWorkspace, slug),
+    open: (slug: string, stepId: string) => ipcRenderer.invoke(IPC.lessonsOpen, slug, stepId),
+    begin: (sessionId: string) => ipcRenderer.invoke(IPC.lessonsBegin, sessionId),
+    send: (sessionId: string, content: string) =>
+      ipcRenderer.invoke(IPC.lessonsSend, sessionId, content),
+    grade: (sessionId: string, answer: string) =>
+      ipcRenderer.invoke(IPC.lessonsGrade, sessionId, answer),
+    applyWriteback: (input) => ipcRenderer.invoke(IPC.lessonsApplyWriteback, input),
+    onDelta: (callback) => {
+      const listener = (_event: IpcRendererEvent, payload: LessonDeltaEvent): void =>
+        callback(payload)
+      ipcRenderer.on(IPC.lessonDelta, listener)
+      return () => ipcRenderer.removeListener(IPC.lessonDelta, listener)
+    }
   },
   app: {
     info: () => ipcRenderer.invoke(IPC.appInfo),

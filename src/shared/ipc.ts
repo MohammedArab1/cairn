@@ -8,7 +8,15 @@ export const IPC = {
   providerTest: 'provider:test',
   aiIntake: 'ai:intake',
   aiPlan: 'ai:plan',
+  topicsList: 'topics:list',
   topicsSavePlan: 'topics:save-plan',
+  lessonsWorkspace: 'lessons:workspace',
+  lessonsOpen: 'lessons:open',
+  lessonsBegin: 'lessons:begin',
+  lessonsSend: 'lessons:send',
+  lessonsGrade: 'lessons:grade',
+  lessonsApplyWriteback: 'lessons:apply-writeback',
+  lessonDelta: 'lesson:delta',
   appInfo: 'app:info',
   appOpenDataFolder: 'app:open-data-folder'
 } as const

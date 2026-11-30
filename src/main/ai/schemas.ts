@@ -98,6 +98,63 @@ export const savePlanSchema: z.ZodType<SavePlanInput> = z.object({
   steps: z.array(planStepSchema).min(1).max(12)
 })
 
+export const gradeResultSchema = z.object({
+  result: z.enum(['pass', 'partial', 'fail']),
+  feedback: z.string().trim().min(1).max(1200),
+  missedPoints: z.array(z.string().trim().min(1).max(300)).max(10).default([]),
+  evidenceNote: z.string().trim().min(1).max(600)
+})
+
+export const writebackResultSchema = z.object({
+  evidence: z
+    .array(
+      z.object({
+        nodeId: identifier,
+        kind: z.enum(['self-report', 'placement', 'lesson', 'review']),
+        result: z.enum(['pass', 'partial', 'fail']),
+        note: z.string().trim().max(300).optional()
+      })
+    )
+    .max(20)
+    .default([]),
+  profileUpdates: z
+    .array(
+      z.object({
+        field: z.string().trim().min(1).max(120),
+        value: z.unknown(),
+        reason: z.string().trim().max(300).optional()
+      })
+    )
+    .max(10)
+    .default([]),
+  suggestedNodes: z
+    .array(
+      z.object({
+        id: identifier,
+        label: z.string().trim().min(3).max(220),
+        prereqs: z.array(identifier).max(12).default([]),
+        related: z.array(identifier).max(12).default([])
+      })
+    )
+    .max(8)
+    .default([]),
+  planAdjustments: z
+    .array(
+      z.object({
+        stepId: z.string().trim().min(1).max(120),
+        action: z.enum(['skip', 'reorder', 'add']),
+        reason: z.string().trim().min(1).max(300)
+      })
+    )
+    .max(8)
+    .default([])
+})
+
+export const applyWritebackSchema = z.object({
+  topicSlug: z.string().trim().min(1).max(120),
+  proposal: writebackResultSchema
+})
+
 export function formatIssues(error: z.ZodError): string {
   return error.issues
     .map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`)

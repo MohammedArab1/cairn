@@ -29,8 +29,14 @@ export interface ProviderOptions {
   sessionId: string
 }
 
+export interface StreamHandlers {
+  onDelta: (delta: string) => void
+  signal?: AbortSignal
+}
+
 export interface Provider {
   readonly kind: 'opencode-go' | 'openai-compatible' | 'mock'
   listModels(): Promise<ModelInfo[]>
   chat(request: ChatRequest): Promise<ChatResponse>
+  streamChat(request: ChatRequest, handlers: StreamHandlers): Promise<ChatResponse>
 }

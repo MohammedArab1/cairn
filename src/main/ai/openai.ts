@@ -1,5 +1,11 @@
 import type { ModelInfo } from '../../shared/types'
-import type { ChatRequest, ChatResponse, Provider, ProviderOptions } from './provider'
+import type {
+  ChatRequest,
+  ChatResponse,
+  Provider,
+  ProviderOptions,
+  StreamHandlers
+} from './provider'
 
 interface ChatCompletionResponse {
   choices?: Array<{
@@ -98,6 +104,70 @@ export class OpenAICompatibleProvider implements Provider {
           }
         : undefined
     }
+  }
+
+  async streamChat(request: ChatRequest, handlers: StreamHandlers): Promise<ChatResponse> {
+    const response = await fetch(`${this.baseUrl()}/chat/completions`, {
+      method: 'POST',
+      headers: { ...this.headers(), Accept: 'text/event-stream' },
+      body: JSON.stringify({
+        model: request.model,
+        messages: request.messages,
+        max_tokens: request.maxTokens,
+        temperature: request.temperature,
+        stream: true
+      }),
+      signal: handlers.signal ?? AbortSignal.timeout(180_000)
+    })
+
+    if (!response.ok) throw new Error(await describeError(response))
+    if (!response.body) throw new Error('The provider returned an empty stream.')
+
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let text = ''
+
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+
+        buffer += decoder.decode(value, { stream: true })
+        let newline = buffer.indexOf('\n')
+
+        while (newline >= 0) {
+          const line = buffer.slice(0, newline).trim()
+          buffer = buffer.slice(newline + 1)
+
+          if (line.startsWith('data:')) {
+            const data = line.slice(5).trim()
+            if (data && data !== '[DONE]') {
+              try {
+                const payload = JSON.parse(data) as {
+                  choices?: Array<{ delta?: { content?: string | null } }>
+                }
+                const delta = payload.choices?.[0]?.delta?.content
+                if (typeof delta === 'string' && delta.length > 0) {
+                  text += delta
+                  handlers.onDelta(delta)
+                }
+              } catch {
+                // Keep-alive comments and partial frames are ignored.
+              }
+            }
+          }
+
+          newline = buffer.indexOf('\n')
+        }
+      }
+    } finally {
+      reader.releaseLock()
+    }
+
+    if (!text.trim()) throw new Error('The provider returned an empty reply.')
+
+    return { text }
   }
 }
 

@@ -1,9 +1,18 @@
 import type {
+  ApplyWritebackInput,
+  ApplyWritebackResult,
   IntakeResponse,
+  LessonDeltaEvent,
+  LessonGradeResult,
+  LessonMessageResult,
+  LessonSendResult,
+  LessonSessionView,
+  LessonWorkspace,
   PlanRequest,
   PlanResponse,
   SavePlanInput,
-  SavePlanResponse
+  SavePlanResponse,
+  TopicSummary
 } from './learning'
 
 export type ProviderId = 'opencode-go' | 'openai-compatible' | 'mock'
@@ -94,7 +103,17 @@ export interface Api {
     plan(input: PlanRequest): Promise<PlanResponse>
   }
   topics: {
+    list(): Promise<TopicSummary[]>
     savePlan(input: SavePlanInput): Promise<SavePlanResponse>
+  }
+  lessons: {
+    workspace(slug: string): Promise<LessonWorkspace | null>
+    open(slug: string, stepId: string): Promise<LessonSessionView>
+    begin(sessionId: string): Promise<LessonMessageResult>
+    send(sessionId: string, content: string): Promise<LessonSendResult>
+    grade(sessionId: string, answer: string): Promise<LessonGradeResult>
+    applyWriteback(input: ApplyWritebackInput): Promise<ApplyWritebackResult>
+    onDelta(callback: (event: LessonDeltaEvent) => void): () => void
   }
   app: {
     info(): Promise<AppInfo>
