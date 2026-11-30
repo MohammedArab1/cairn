@@ -539,6 +539,165 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
           return
         }
 
+        const knowledgeNavigation = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="nav-knowledge"]')
+            if (!(button instanceof HTMLElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!knowledgeNavigation) {
+          fail('knowledge navigation button not found')
+          return
+        }
+
+        const knowledgeReady = await waitFor(
+          `document.querySelectorAll('[data-testid="knowledge-row"]').length >= 5`
+        )
+        if (!knowledgeReady) {
+          fail('the knowledge list did not render')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 400))
+        await capture('cairn-smoke-knowledge-list.png')
+
+        const openedKnowledge = await evaluate<boolean>(
+          `(() => {
+            const row = document.querySelector('[data-testid="knowledge-row"]')
+            if (!(row instanceof HTMLElement)) return false
+            row.click()
+            return true
+          })()`
+        )
+        if (!openedKnowledge) {
+          fail('could not open a knowledge row')
+          return
+        }
+
+        const detailReady = await waitFor(
+          `document.querySelector('[data-testid="knowledge-detail"]') !== null`
+        )
+        if (!detailReady) {
+          fail('the knowledge detail drawer did not open')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await capture('cairn-smoke-knowledge-detail.png')
+
+        const relabeled = await evaluate<boolean>(
+          `(() => {
+            const input = document.querySelector('[data-testid="knowledge-label"]')
+            if (!(input instanceof HTMLInputElement)) return false
+            const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+            if (!setter) return false
+            setter.call(input, 'Can define the core vocabulary clearly')
+            input.dispatchEvent(new Event('input', { bubbles: true }))
+            return true
+          })()`
+        )
+        if (!relabeled) {
+          fail('knowledge label input not found')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 150))
+        if (!(await clickButton('Save'))) {
+          fail('knowledge label save button not found')
+          return
+        }
+
+        const labelSaved = await waitFor(
+          `(() => {
+            const input = document.querySelector('[data-testid="knowledge-label"]')
+            return input instanceof HTMLInputElement && input.value === 'Can define the core vocabulary clearly'
+          })()`
+        )
+        if (!labelSaved) {
+          fail('the knowledge label did not save')
+          return
+        }
+
+        const marked = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="mark-known"]')
+            if (!(button instanceof HTMLElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!marked) {
+          fail('mark-known button not found')
+          return
+        }
+
+        const evidenceShown = await waitFor(
+          `document.querySelectorAll('[data-testid="evidence-item"]').length >= 1`
+        )
+        if (!evidenceShown) {
+          fail('the manual mark did not appear in the evidence timeline')
+          return
+        }
+
+        const closedDetail = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[aria-label="Close capability details"]')
+            if (!(button instanceof HTMLElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!closedDetail) {
+          fail('could not close the knowledge detail drawer')
+          return
+        }
+
+        if (!(await clickButton('Graph'))) {
+          fail('graph view button not found')
+          return
+        }
+
+        const graphReady = await waitFor(
+          `document.querySelector('[data-testid="graph-canvas"]') !== null`
+        )
+        if (!graphReady) {
+          fail('the knowledge graph did not render')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 900))
+        await capture('cairn-smoke-knowledge-graph.png')
+
+        const nodeCount = getDb()
+          .prepare('SELECT COUNT(*) AS count FROM nodes WHERE archived_at IS NULL')
+          .get() as { count: number }
+        const edgeCount = getDb()
+          .prepare('SELECT COUNT(*) AS count FROM edges')
+          .get() as { count: number }
+        const selfReport = getDb()
+          .prepare("SELECT COUNT(*) AS count FROM evidence WHERE kind = 'self-report'")
+          .get() as { count: number }
+
+        console.log(
+          'knowledge:',
+          JSON.stringify({
+            nodes: Number(nodeCount.count),
+            edges: Number(edgeCount.count),
+            selfReport: Number(selfReport.count)
+          })
+        )
+
+        if (
+          Number(nodeCount.count) !== 5 ||
+          Number(edgeCount.count) < 4 ||
+          Number(selfReport.count) < 1
+        ) {
+          fail('the knowledge page did not persist its edits')
+          return
+        }
+
         app.quit()
       } catch (error) {
         fail(error instanceof Error ? error.message : String(error))
