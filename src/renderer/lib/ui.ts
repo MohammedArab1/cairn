@@ -20,9 +20,11 @@ interface UiState {
   brief: TopicBrief | null
   savedTopic: SavedTopic | null
   saveWarnings: string[]
+  activeTopicSlug: string
 
   setRoute: (route: Route) => void
   startTopic: (topic: string) => void
+  openTopic: (slug: string) => void
   setIntake: (intake: IntakeResult) => void
   setAnswer: (questionId: string, answer: string) => void
   setDestination: (id: string) => void
@@ -43,7 +45,8 @@ const initialFlow = {
   plan: null,
   brief: null,
   savedTopic: null,
-  saveWarnings: []
+  saveWarnings: [],
+  activeTopicSlug: ''
 }
 
 export const useUi = create<UiState>((set) => ({
@@ -53,6 +56,8 @@ export const useUi = create<UiState>((set) => ({
   setRoute: (route) => set({ route }),
 
   startTopic: (topic) => set({ ...initialFlow, topic, intakeTopic: topic, route: 'intake' }),
+
+  openTopic: (activeTopicSlug) => set({ activeTopicSlug, route: 'learn' }),
 
   setIntake: (intake) =>
     set({
@@ -74,7 +79,8 @@ export const useUi = create<UiState>((set) => ({
 
   setBrief: (brief) => set({ brief }),
 
-  setSaved: (savedTopic, saveWarnings) => set({ savedTopic, saveWarnings }),
+  setSaved: (savedTopic, saveWarnings) =>
+    set({ savedTopic, saveWarnings, activeTopicSlug: savedTopic.slug }),
 
   resetFlow: () => set({ ...initialFlow })
 }))

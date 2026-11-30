@@ -1,9 +1,10 @@
 import { app, BrowserWindow, dialog, shell } from 'electron'
-import { writeFileSync } from 'fs'
+import { mkdirSync, rmSync, writeFileSync } from 'fs'
+import { tmpdir } from 'os'
 import { join } from 'path'
 import { registerIpc } from './ipc'
 import { ensurePrompts } from './prompts'
-import { closeDatabase, openDatabase } from './store/db'
+import { closeDatabase, getDb, openDatabase } from './store/db'
 import { runDoctor } from './doctor'
 
 app.setName(app.isPackaged ? 'Cairn' : 'Cairn Dev')
@@ -12,6 +13,13 @@ const isDoctor = process.argv.includes('--doctor')
 const isWindowSmoke = process.argv.includes('--smoke-window')
 const isMockFlow = process.argv.includes('--mock-ai')
 let mainWindow: BrowserWindow | null = null
+
+if (isWindowSmoke) {
+  const smokeData = join(tmpdir(), 'cairn-smoke-data')
+  rmSync(smokeData, { recursive: true, force: true })
+  mkdirSync(smokeData, { recursive: true })
+  app.setPath('userData', smokeData)
+}
 
 function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
@@ -260,6 +268,163 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
 
         if (planState.steps < 4) {
           fail('plan has too few steps')
+          return
+        }
+
+        if (!(await clickButton('Save and start'))) {
+          fail('save plan button not found')
+          return
+        }
+
+        const saved = await waitFor(
+          `document.querySelector('[data-testid="saved-plan"]') !== null`
+        )
+        if (!saved) {
+          fail('plan did not save')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await capture('cairn-smoke-saved.png')
+
+        if (!(await clickButton('Go to Learn'))) {
+          fail('go to learn button not found')
+          return
+        }
+
+        const lessonStarted = await waitFor(
+          `document.querySelectorAll('[data-testid="lesson-message"][data-role="assistant"]').length >= 1`
+        )
+        if (!lessonStarted) {
+          fail('the tutor did not start the lesson')
+          return
+        }
+
+        const inputReady = await waitFor(
+          `(() => {
+            const input = document.querySelector('[data-testid="lesson-input"]')
+            return input instanceof HTMLTextAreaElement && !input.disabled
+          })()`
+        )
+        if (!inputReady) {
+          fail('lesson input did not become ready')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await capture('cairn-smoke-learn.png')
+
+        const typedMessage = await evaluate<boolean>(
+          `(() => {
+            const input = document.querySelector('[data-testid="lesson-input"]')
+            if (!(input instanceof HTMLTextAreaElement)) return false
+            const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+            if (!setter) return false
+            setter.call(input, 'Can you give me one concrete example?')
+            input.dispatchEvent(new Event('input', { bubbles: true }))
+            return true
+          })()`
+        )
+        if (!typedMessage) {
+          fail('lesson input not found')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 150))
+        if (!(await clickButton('Send'))) {
+          fail('send button not found')
+          return
+        }
+
+        const replyReady = await waitFor(
+          `document.querySelectorAll('[data-testid="lesson-message"][data-role="assistant"]').length >= 2`
+        )
+        if (!replyReady) {
+          fail('the tutor did not reply')
+          return
+        }
+
+        const replyDone = await waitFor(
+          `(() => {
+            const input = document.querySelector('[data-testid="lesson-input"]')
+            return input instanceof HTMLTextAreaElement && !input.disabled
+          })()`
+        )
+        if (!replyDone) {
+          fail('lesson input did not unlock after the reply')
+          return
+        }
+
+        if (!(await clickButton('Test me'))) {
+          fail('test button not found')
+          return
+        }
+
+        const testReady = await waitFor(
+          `document.querySelector('[data-testid="lesson-answer"]') !== null`
+        )
+        if (!testReady) {
+          fail('the test card did not open')
+          return
+        }
+
+        const typedAnswer = await evaluate<boolean>(
+          `(() => {
+            const input = document.querySelector('[data-testid="lesson-answer"]')
+            if (!(input instanceof HTMLTextAreaElement)) return false
+            const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+            if (!setter) return false
+            setter.call(
+              input,
+              'The central question is whether the figure in the passage is Alexander. The passage names no one, dates nothing, and never explains the two horns, so every identification is an inference. The strongest argument is the Syriac legend; the weakest point is the contested dating.'
+            )
+            input.dispatchEvent(new Event('input', { bubbles: true }))
+            return true
+          })()`
+        )
+        if (!typedAnswer) {
+          fail('test answer input not found')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 150))
+        if (!(await clickButton('Submit answer'))) {
+          fail('submit test button not found')
+          return
+        }
+
+        const resultReady = await waitFor(
+          `document.querySelector('[data-testid="lesson-result"]') !== null`
+        )
+        if (!resultReady) {
+          fail('the grade result did not render')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 400))
+        await capture('cairn-smoke-result.png')
+
+        const resultText = await evaluate<string>(
+          `document.querySelector('[data-testid="lesson-result"]')?.textContent ?? ''`
+        )
+        const evidence = getDb()
+          .prepare("SELECT COUNT(*) AS count FROM evidence WHERE kind = 'lesson'")
+          .get() as { count: number }
+        const stepRow = getDb()
+          .prepare('SELECT status FROM steps ORDER BY position ASC LIMIT 1')
+          .get() as { status: string }
+
+        console.log(
+          'lesson:',
+          JSON.stringify({
+            evidence: Number(evidence.count),
+            stepStatus: stepRow.status,
+            result: resultText.slice(0, 80)
+          })
+        )
+
+        if (Number(evidence.count) < 1 || stepRow.status !== 'passed') {
+          fail('the lesson did not record a passing evidence row')
           return
         }
 

@@ -35,7 +35,10 @@ export default function Plan(): React.JSX.Element {
           title="Your plan is ready"
           description={`${savedTopic.stepCount} steps saved for “${savedTopic.title}”.`}
         />
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-6">
+        <div
+          data-testid="saved-plan"
+          className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-6"
+        >
           <p className="text-sm leading-relaxed text-stone-700">
             The topic, capabilities, and tests are now in the database. The lesson loop arrives in
             Phase 3.
@@ -55,7 +58,12 @@ export default function Plan(): React.JSX.Element {
           ) : null}
 
           <div className="mt-6 flex flex-wrap gap-3">
-            <Button type="button" variant="primary" onClick={() => setRoute('learn')}>
+            <Button
+              type="button"
+              variant="primary"
+              data-testid="go-learn"
+              onClick={() => setRoute('learn')}
+            >
               Go to Learn
             </Button>
             <Button type="button" onClick={() => setRoute('home')}>

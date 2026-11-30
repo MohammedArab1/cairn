@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import type { TopicSummary } from '../../shared/learning'
 import { PageHeader } from '../components/PageHeader'
 import { Button, inputClass } from '../components/ui'
 import { useUi } from '../lib/ui'
@@ -23,7 +24,17 @@ function Stat({
 
 export default function Home(): React.JSX.Element {
   const [topic, setTopic] = useState('')
+  const [topics, setTopics] = useState<TopicSummary[]>([])
   const startTopic = useUi((state) => state.startTopic)
+  const openTopic = useUi((state) => state.openTopic)
+
+  useEffect(() => {
+    if (!window.api) return
+    void window.api.topics
+      .list()
+      .then(setTopics)
+      .catch(() => undefined)
+  }, [])
 
   return (
     <div>
@@ -59,11 +70,51 @@ export default function Home(): React.JSX.Element {
         <Stat label="Suggestions" value="—" note="Arrives after the first topic" />
       </div>
 
+      {topics.length > 0 ? (
+        <section className="mt-10">
+          <div className="flex items-end justify-between">
+            <h2 className="font-serif text-xl text-ink">Your topics</h2>
+            <p className="text-xs text-muted">{topics.length} saved</p>
+          </div>
+          <div className="mt-4 space-y-2">
+            {topics.map((item) => {
+              const percent =
+                item.stepCount > 0 ? Math.round((item.passedCount / item.stepCount) * 100) : 0
+              return (
+                <button
+                  key={item.slug}
+                  type="button"
+                  onClick={() => openTopic(item.slug)}
+                  className="flex w-full items-center justify-between gap-4 rounded-2xl border border-line bg-white/60 px-5 py-4 text-left transition hover:border-stone-300 hover:bg-white"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-ink">{item.title}</p>
+                    <p className="mt-1 text-xs text-muted">
+                      {item.passedCount} of {item.stepCount} steps passed
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <div className="h-1.5 w-28 overflow-hidden rounded-full bg-sand">
+                      <div
+                        className="h-full rounded-full bg-accent"
+                        style={{ width: `${percent}%` }}
+                      />
+                    </div>
+                    <span className="text-xs text-muted">Open</span>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      ) : null}
+
       <div className="mt-10 rounded-2xl border border-line bg-white/50 p-6">
-        <h2 className="font-serif text-xl text-ink">Phase 0 is running</h2>
+        <h2 className="font-serif text-xl text-ink">How it works</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-          The shell, database, provider connection, and settings work. Planning arrives in Phase 2, the
-          lesson loop in Phase 3, and the knowledge graph in Phase 5.
+          Name a topic, answer three questions, and Cairn builds a short plan of testable steps. Each
+          step ends with a test; passing it records evidence and schedules a review. The knowledge
+          graph arrives in Phase 5.
         </p>
       </div>
     </div>

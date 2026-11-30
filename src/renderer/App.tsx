@@ -31,12 +31,20 @@ function renderRoute(route: Route): React.JSX.Element {
 
 export default function App(): React.JSX.Element {
   const route = useUi((state) => state.route)
+  const wide = route === 'learn'
 
   return (
     <div className="flex h-full">
       <Sidebar />
       <main className="min-w-0 flex-1 overflow-y-auto">
-        <div key={route} className="rise mx-auto w-full max-w-4xl px-8 py-10 lg:px-12">
+        <div
+          key={route}
+          className={
+            wide
+              ? 'rise mx-auto w-full px-6 py-6'
+              : 'rise mx-auto w-full max-w-4xl px-8 py-10 lg:px-12'
+          }
+        >
           {renderRoute(route)}
         </div>
       </main>
