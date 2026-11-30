@@ -1,0 +1,74 @@
+import { join } from 'path'
+import { DatabaseSync } from 'node:sqlite'
+import { describe, expect, it } from 'vitest'
+import { backupDatabase } from '../src/main/store/backup'
+import { getNode, listNodes } from '../src/main/store/nodes'
+import { runMigrations } from '../src/main/store/migrate'
+import { migrations } from '../src/main/store/migrations'
+import { openDatabaseAt } from '../src/main/store/sqlite'
+import { tempDir, testDb } from './helpers'
+
+describe('migrations', () => {
+  it('creates schema version 1 with ten tables', () => {
+    const db = testDb()
+    const version = db.prepare('PRAGMA user_version').get() as { user_version: number }
+    const tables = db
+      .prepare(
+        "SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+      )
+      .get() as { count: number }
+
+    expect(version.user_version).toBe(1)
+    expect(tables.count).toBe(10)
+  })
+
+  it('is idempotent', () => {
+    const db = testDb()
+    const result = runMigrations(db, migrations)
+    expect(result.from).toBe(1)
+    expect(result.to).toBe(1)
+    expect(listNodes(db)).toHaveLength(0)
+  })
+
+  it('seeds a profile row', () => {
+    const db = testDb()
+    const row = db.prepare('SELECT COUNT(*) AS count FROM profile').get() as { count: number }
+    expect(row.count).toBe(1)
+  })
+})
+
+describe('backup', () => {
+  it('restores a complete copy with VACUUM INTO', () => {
+    const db = testDb()
+    db.prepare(
+      `INSERT INTO nodes (id, label, topic_slug, domain, aliases, created_by, created_at,
+        archived_at, last_tested_at, next_review_at, interval_days, ease, last_result)
+       VALUES ('backup.node', 'Can survive a backup', 'test', NULL, '[]', 'user', ?, NULL, NULL, NULL, 0, 2.5, NULL)`
+    ).run(new Date().toISOString())
+
+    const target = join(tempDir('cairn-backup-'), 'copy.db')
+    backupDatabase(db, target)
+
+    const copy = new DatabaseSync(target)
+    const row = copy.prepare("SELECT label FROM nodes WHERE id = 'backup.node'").get() as {
+      label: string
+    }
+    expect(row.label).toBe('Can survive a backup')
+    copy.close()
+  })
+
+  it('can reopen a backup through the normal migration path', () => {
+    const db = testDb()
+    db.prepare(
+      `INSERT INTO nodes (id, label, topic_slug, domain, aliases, created_by, created_at,
+        archived_at, last_tested_at, next_review_at, interval_days, ease, last_result)
+       VALUES ('backup.reopen', 'Can reopen', 'test', NULL, '[]', 'user', ?, NULL, NULL, NULL, 0, 2.5, NULL)`
+    ).run(new Date().toISOString())
+
+    const target = join(tempDir('cairn-reopen-'), 'copy.db')
+    backupDatabase(db, target)
+
+    const reopened = openDatabaseAt(target)
+    expect(getNode(reopened, 'backup.reopen')?.label).toBe('Can reopen')
+  })
+})
