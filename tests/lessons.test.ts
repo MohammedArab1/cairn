@@ -120,7 +120,8 @@ describe('lesson grading', () => {
       sessionId: session.sessionId
     })
 
-    expect(result).toEqual({ firstAttempt: true, stepStatus: 'passed' })
+    expect(result).toMatchObject({ firstAttempt: true, stepStatus: 'passed' })
+    expect(result.metricId).toBeGreaterThan(0)
     expect(getStep(db, 'topic-s1')?.status).toBe('passed')
 
     const evidence = db
@@ -155,7 +156,8 @@ describe('lesson grading', () => {
       sessionId: session.sessionId
     })
 
-    expect(result).toEqual({ firstAttempt: true, stepStatus: 'learning' })
+    expect(result).toMatchObject({ firstAttempt: true, stepStatus: 'learning' })
+    expect(result.metricId).toBeGreaterThan(0)
     expect(getStep(db, 'topic-s1')?.status).toBe('learning')
 
     const sessionRow = db

@@ -22,6 +22,7 @@ const METRIC_COLUMNS = [
   'firstAttempt',
   'seconds',
   'rating',
+  'ratingNote',
   'note',
   'tokensIn',
   'tokensOut'
@@ -33,7 +34,7 @@ function csvEscape(value: unknown): string {
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
-function metricsCsv(metrics: Metric[]): string {
+export function metricsCsv(metrics: Metric[]): string {
   const header = METRIC_COLUMNS.join(',')
   const rows = metrics.map((metric) =>
     METRIC_COLUMNS.map((column) =>

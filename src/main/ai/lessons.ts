@@ -330,7 +330,8 @@ export async function gradeLesson(
       missedPoints: grade.missedPoints,
       evidenceNote: grade.evidenceNote,
       firstAttempt: recorded.firstAttempt,
-      stepStatus: recorded.stepStatus
+      stepStatus: recorded.stepStatus,
+      metricId: recorded.metricId
     },
     writeback
   }

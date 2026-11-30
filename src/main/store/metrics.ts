@@ -9,6 +9,7 @@ interface MetricRow {
   first_attempt: EvidenceResult | null
   seconds: number | null
   rating: number | null
+  rating_note: string | null
   note: string | null
   tokens_in: number | null
   tokens_out: number | null
@@ -24,6 +25,7 @@ function mapMetric(row: unknown): Metric {
     firstAttempt: item.first_attempt,
     seconds: item.seconds === null ? null : Number(item.seconds),
     rating: item.rating === null ? null : Number(item.rating),
+    ratingNote: item.rating_note,
     note: item.note,
     tokensIn: item.tokens_in === null ? null : Number(item.tokens_in),
     tokensOut: item.tokens_out === null ? null : Number(item.tokens_out)

@@ -1,11 +1,12 @@
 import { app, dialog, shell } from 'electron'
-import { copyFileSync, existsSync, rmSync, unlinkSync } from 'fs'
+import { copyFileSync, existsSync, mkdirSync, rmSync, unlinkSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import type { DataActionResult } from '../shared/types'
 import { ensurePrompts } from './prompts'
 import { backupToDirectory, isValidBackup } from './store/backup'
 import { closeDatabase, getDataDir, getDb, openDatabase } from './store/db'
-import { exportSnapshot } from './store/export'
+import { exportSnapshot, metricsCsv } from './store/export'
+import { listMetrics } from './store/metrics'
 
 function stamp(): string {
   return new Date().toISOString().replace(/[:.]/g, '-')
@@ -28,6 +29,19 @@ export function exportData(): DataActionResult {
     exportSnapshot(getDb(), directory, new Date())
     void shell.openPath(directory)
     return { ok: true, path: directory }
+  } catch (error) {
+    return { ok: false, error: message(error) }
+  }
+}
+
+export function exportProgressData(): DataActionResult {
+  try {
+    const directory = join(getDataDir(), 'exports', `progress-${stamp()}`)
+    mkdirSync(directory, { recursive: true })
+    const path = join(directory, 'metrics.csv')
+    writeFileSync(path, metricsCsv(listMetrics(getDb())))
+    void shell.openPath(directory)
+    return { ok: true, path }
   } catch (error) {
     return { ok: false, error: message(error) }
   }

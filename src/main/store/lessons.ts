@@ -149,7 +149,7 @@ export interface RecordGradeInput {
 export function recordLessonGrade(
   db: Db,
   input: RecordGradeInput
-): { firstAttempt: boolean; stepStatus: string } {
+): { firstAttempt: boolean; stepStatus: string; metricId: number } {
   const prior = db
     .prepare("SELECT COUNT(*) AS count FROM evidence WHERE node_id = ? AND kind = 'lesson'")
     .get(input.capabilityId) as { count: number }
@@ -167,7 +167,7 @@ export function recordLessonGrade(
 
   updateStepStatus(db, input.stepId, stepStatus)
 
-  recordMetric(db, {
+  const metric = recordMetric(db, {
     topicSlug: input.topicSlug,
     stepId: input.stepId,
     firstAttempt: firstAttempt ? input.result : null,
@@ -180,7 +180,7 @@ export function recordLessonGrade(
     })
   }
 
-  return { firstAttempt, stepStatus }
+  return { firstAttempt, stepStatus, metricId: metric.id }
 }
 
 export function applyWriteback(db: Db, input: ApplyWritebackInput): ApplyWritebackResult {

@@ -2,7 +2,13 @@ import { app, ipcMain, shell } from 'electron'
 import { randomUUID } from 'crypto'
 import { z } from 'zod'
 import { IPC } from '../shared/ipc'
-import { backupData, exportData, resetData, restoreData } from './data'
+import {
+  backupData,
+  exportData,
+  exportProgressData,
+  resetData,
+  restoreData
+} from './data'
 import { apiKeySchema, settingsSchema } from '../shared/schemas'
 import { FALLBACK_MODELS } from '../shared/fallback-models'
 import type {
@@ -19,6 +25,7 @@ import type {
   PlacementStartResult,
   PlacementStopResult,
   PlanResponse,
+  ProgressOverview,
   RecommendResult,
   ReviewGradeResult,
   ReviewQueue,
@@ -29,6 +36,7 @@ import type {
   AppInfo,
   DataActionResult,
   KeyStatus,
+  MetricsRateResult,
   ModelsResult,
   SaveResult,
   Settings,
@@ -63,6 +71,7 @@ import {
   openLessonSession
 } from './store/lessons'
 import { savePlan } from './store/plans'
+import { progressOverview, rateMetric } from './store/progress'
 import { countDueReviews, listDueReviews } from './store/reviews'
 import { getSettings, setSettings } from './store/settings'
 
@@ -439,6 +448,28 @@ export function registerIpc(): void {
     const sessionId = z.string().min(1).max(120).parse(input)
     return stopPlacement(sessionId)
   })
+
+  ipcMain.handle(IPC.metricsOverview, (): ProgressOverview => progressOverview(getDb()))
+
+  ipcMain.handle(
+    IPC.metricsRate,
+    (_event, metricInput: unknown, ratingInput: unknown, noteInput: unknown): MetricsRateResult => {
+      try {
+        const metricId = z.number().int().positive().parse(metricInput)
+        const rating = z.number().int().min(1).max(5).parse(ratingInput)
+        const note = z.string().max(500).default('').parse(noteInput)
+        rateMetric(getDb(), metricId, rating, note)
+        return { ok: true }
+      } catch (error) {
+        return {
+          ok: false,
+          error: error instanceof Error ? error.message : String(error)
+        }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC.metricsExport, (): DataActionResult => exportProgressData())
 
   ipcMain.handle(IPC.dataExport, (): DataActionResult => exportData())
   ipcMain.handle(IPC.dataBackup, (): DataActionResult => backupData())

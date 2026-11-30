@@ -56,6 +56,12 @@ const api: Api = {
   recommend: {
     get: (force?: boolean) => ipcRenderer.invoke(IPC.recommendGet, force)
   },
+  metrics: {
+    overview: () => ipcRenderer.invoke(IPC.metricsOverview),
+    rate: (metricId: number, rating: number, note: string) =>
+      ipcRenderer.invoke(IPC.metricsRate, metricId, rating, note),
+    export: () => ipcRenderer.invoke(IPC.metricsExport)
+  },
   data: {
     export: () => ipcRenderer.invoke(IPC.dataExport),
     backup: () => ipcRenderer.invoke(IPC.dataBackup),

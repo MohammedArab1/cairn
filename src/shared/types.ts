@@ -17,6 +17,7 @@ import type {
   PlacementStopResult,
   PlanRequest,
   PlanResponse,
+  ProgressOverview,
   RecommendResult,
   ReviewGradeResult,
   ReviewQueue,
@@ -96,6 +97,8 @@ export interface SaveResult {
 
 export type DataActionResult = { ok: true; path?: string } | { ok: false; error: string }
 
+export type MetricsRateResult = { ok: true } | { ok: false; error: string }
+
 export interface Api {
   settings: {
     get(): Promise<Settings>
@@ -158,6 +161,11 @@ export interface Api {
   }
   recommend: {
     get(force?: boolean): Promise<RecommendResult>
+  }
+  metrics: {
+    overview(): Promise<ProgressOverview>
+    rate(metricId: number, rating: number, note: string): Promise<MetricsRateResult>
+    export(): Promise<DataActionResult>
   }
   data: {
     export(): Promise<DataActionResult>

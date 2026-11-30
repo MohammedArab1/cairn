@@ -178,6 +178,7 @@ export interface Metric {
   firstAttempt: EvidenceResult | null
   seconds: number | null
   rating: number | null
+  ratingNote: string | null
   note: string | null
   tokensIn: number | null
   tokensOut: number | null

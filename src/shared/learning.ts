@@ -148,6 +148,7 @@ export interface GradePayload {
   evidenceNote: string
   firstAttempt: boolean
   stepStatus: string
+  metricId: number
 }
 
 export interface WritebackProposal {
@@ -348,3 +349,34 @@ export interface Suggestion {
 export type RecommendResult =
   | { ok: true; suggestions: Suggestion[]; source: 'model' | 'frontier' }
   | { ok: false; error: AiError }
+
+export interface TopicProgress {
+  slug: string
+  title: string
+  sessions: number
+  attempts: number
+  firstPasses: number
+  passRate: number | null
+  ratingCount: number
+  averageRating: number | null
+}
+
+export interface RatingEntry {
+  metricId: number
+  topicSlug: string | null
+  topicTitle: string
+  rating: number
+  note: string | null
+  createdAt: string
+}
+
+export interface ProgressOverview {
+  topics: TopicProgress[]
+  totalSessions: number
+  totalAttempts: number
+  totalFirstPasses: number
+  overallPassRate: number | null
+  ratingCount: number
+  averageRating: number | null
+  recentRatings: RatingEntry[]
+}
