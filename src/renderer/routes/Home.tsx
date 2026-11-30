@@ -97,6 +97,7 @@ export default function Home(): React.JSX.Element {
                 <button
                   key={item.slug}
                   type="button"
+                  data-testid="home-topic"
                   onClick={() => openTopic(item.slug)}
                   className="flex w-full items-center justify-between gap-4 rounded-2xl border border-line bg-white/60 px-5 py-4 text-left transition hover:border-stone-300 hover:bg-white"
                 >

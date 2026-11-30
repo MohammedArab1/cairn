@@ -9,6 +9,7 @@ import type {
   LessonWorkspace,
   WritebackProposal
 } from '../../shared/learning'
+import { PlacementDialog } from '../components/PlacementDialog'
 import { Button, inputClass } from '../components/ui'
 import { useUi } from '../lib/ui'
 
@@ -72,6 +73,7 @@ export default function Learn(): React.JSX.Element {
   const [grade, setGrade] = useState<GradePayload | null>(null)
   const [writeback, setWriteback] = useState<WritebackProposal | null>(null)
   const [writebackApplied, setWritebackApplied] = useState(false)
+  const [placementOpen, setPlacementOpen] = useState(false)
 
   const bottomRef = useRef<HTMLDivElement>(null)
   const sessionIdRef = useRef<string | null>(null)
@@ -326,9 +328,19 @@ export default function Learn(): React.JSX.Element {
             {workspace?.topic.title ?? 'Lesson'}
           </h1>
         </div>
-        <p className="text-sm text-muted">
-          {progress.passed} of {progress.total} steps passed
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="text-sm text-muted">
+            {progress.passed} of {progress.total} steps passed
+          </p>
+          <Button
+            type="button"
+            data-testid="placement-start"
+            disabled={!workspace || workspace.steps.length === 0}
+            onClick={() => setPlacementOpen(true)}
+          >
+            Place me
+          </Button>
+        </div>
       </header>
 
       <div className="grid flex-1 gap-4 lg:min-h-0 lg:grid-cols-[210px_minmax(0,1fr)_300px]">
@@ -616,6 +628,18 @@ export default function Learn(): React.JSX.Element {
           ) : null}
         </aside>
       </div>
+
+      {placementOpen && workspace ? (
+        <PlacementDialog
+          topicSlug={workspace.topic.slug}
+          topicTitle={workspace.topic.title}
+          onClose={() => setPlacementOpen(false)}
+          onFinished={() => {
+            setPlacementOpen(false)
+            void refreshWorkspace()
+          }}
+        />
+      ) : null}
     </div>
   )
 }
