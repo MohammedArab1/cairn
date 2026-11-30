@@ -21,8 +21,10 @@ interface UiState {
   savedTopic: SavedTopic | null
   saveWarnings: string[]
   activeTopicSlug: string
+  dueCount: number
 
   setRoute: (route: Route) => void
+  setDueCount: (count: number) => void
   startTopic: (topic: string) => void
   openTopic: (slug: string) => void
   setIntake: (intake: IntakeResult) => void
@@ -52,8 +54,11 @@ const initialFlow = {
 export const useUi = create<UiState>((set) => ({
   route: 'home',
   ...initialFlow,
+  dueCount: 0,
 
   setRoute: (route) => set({ route }),
+
+  setDueCount: (dueCount) => set({ dueCount }),
 
   startTopic: (topic) => set({ ...initialFlow, topic, intakeTopic: topic, route: 'intake' }),
 

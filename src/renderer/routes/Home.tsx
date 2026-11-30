@@ -14,7 +14,7 @@ function Stat({
   note: string
 }): React.JSX.Element {
   return (
-    <div className="rounded-2xl border border-line bg-white/60 p-5">
+    <div className="h-full rounded-2xl border border-line bg-white/60 p-5">
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">{label}</p>
       <p className="mt-2 font-serif text-3xl text-ink">{value}</p>
       <p className="mt-1 text-xs text-muted">{note}</p>
@@ -27,6 +27,8 @@ export default function Home(): React.JSX.Element {
   const [topics, setTopics] = useState<TopicSummary[]>([])
   const startTopic = useUi((state) => state.startTopic)
   const openTopic = useUi((state) => state.openTopic)
+  const dueCount = useUi((state) => state.dueCount)
+  const setRoute = useUi((state) => state.setRoute)
 
   useEffect(() => {
     if (!window.api) return
@@ -65,7 +67,18 @@ export default function Home(): React.JSX.Element {
       <p className="mt-2 text-xs text-muted">Press Enter to start. You can edit the plan before learning.</p>
 
       <div className="mt-10 grid gap-4 sm:grid-cols-3">
-        <Stat label="Due for review" value="0" note="Nothing scheduled yet" />
+        <button
+          type="button"
+          data-testid="home-due"
+          onClick={() => setRoute('review')}
+          className="h-full text-left transition hover:-translate-y-0.5"
+        >
+          <Stat
+            label="Due for review"
+            value={String(dueCount)}
+            note={dueCount > 0 ? 'Ready to review' : 'Nothing scheduled yet'}
+          />
+        </button>
         <Stat label="Capabilities" value="0" note="The graph fills as you learn" />
         <Stat label="Suggestions" value="—" note="Arrives after the first topic" />
       </div>

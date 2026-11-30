@@ -40,6 +40,8 @@ const items: Array<{ route: Route; label: string; icon: React.JSX.Element }> = [
 export function Sidebar(): React.JSX.Element {
   const route = useUi((state) => state.route)
   const setRoute = useUi((state) => state.setRoute)
+  const dueCount = useUi((state) => state.dueCount)
+  const setDueCount = useUi((state) => state.setDueCount)
   const [version, setVersion] = useState('')
 
   useEffect(() => {
@@ -49,6 +51,14 @@ export function Sidebar(): React.JSX.Element {
       .then((info) => setVersion(info.version))
       .catch(() => undefined)
   }, [])
+
+  useEffect(() => {
+    if (!window.api) return
+    void window.api.reviews
+      .count()
+      .then(setDueCount)
+      .catch(() => undefined)
+  }, [route, setDueCount])
 
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-sand/50">
@@ -71,6 +81,7 @@ export function Sidebar(): React.JSX.Element {
           <button
             key={item.route}
             type="button"
+            data-testid={`nav-${item.route}`}
             onClick={() => setRoute(item.route)}
             className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${
               route === item.route
@@ -83,10 +94,14 @@ export function Sidebar(): React.JSX.Element {
             {item.route === 'review' ? (
               <span
                 className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                  route === item.route ? 'bg-white/15 text-white' : 'bg-stone-200 text-stone-500'
+                  route === item.route
+                    ? 'bg-white/15 text-white'
+                    : dueCount > 0
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-stone-200 text-stone-500'
                 }`}
               >
-                0
+                {dueCount}
               </span>
             ) : null}
           </button>
