@@ -8,6 +8,7 @@ import {
   intakeResultSchema,
   planRequestSchema,
   planResultSchema,
+  recommendResultSchema,
   savePlanSchema,
   writebackResultSchema
 } from '../src/main/ai/schemas'
@@ -148,6 +149,48 @@ describe('AI schemas', () => {
 
   it('allows a finished diagnosis with empty fields', () => {
     expect(diagnoseResultSchema.safeParse({ done: true }).success).toBe(true)
+  })
+
+  it('accepts recommendation suggestions', () => {
+    const parsed = recommendResultSchema.safeParse({
+      suggestions: [
+        {
+          topic: 'Topic A',
+          nodeIds: ['test.next'],
+          reason: 'You know the prerequisite; this is the next gap.',
+          estimatedMinutes: 30
+        }
+      ]
+    })
+    expect(parsed.success).toBe(true)
+  })
+
+  it('rejects empty node ids and out-of-range estimates', () => {
+    expect(
+      recommendResultSchema.safeParse({
+        suggestions: [
+          {
+            topic: 'Topic A',
+            nodeIds: [],
+            reason: 'A reason that is long enough.',
+            estimatedMinutes: 30
+          }
+        ]
+      }).success
+    ).toBe(false)
+
+    expect(
+      recommendResultSchema.safeParse({
+        suggestions: [
+          {
+            topic: 'Topic A',
+            nodeIds: ['test.next'],
+            reason: 'A reason that is long enough.',
+            estimatedMinutes: 5
+          }
+        ]
+      }).success
+    ).toBe(false)
   })
 
   it('accepts a writeback proposal and its apply payload', () => {

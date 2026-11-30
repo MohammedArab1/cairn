@@ -103,6 +103,16 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
       })()`
     )
 
+  const clickHome = (): Promise<boolean> =>
+    evaluate<boolean>(
+      `(() => {
+        const button = document.querySelector('[data-testid="nav-home"]')
+        if (!(button instanceof HTMLElement)) return false
+        button.click()
+        return true
+      })()`
+    )
+
   window.webContents.on('did-fail-load', (_event, code, description, url) => {
     fail(`${code} ${description} ${url}`)
   })
@@ -843,6 +853,78 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
         )
         if (!workspaceRefreshed) {
           fail('the lesson workspace did not refresh after placement')
+          return
+        }
+
+        if (!(await clickHome())) {
+          fail('home navigation button not found after placement')
+          return
+        }
+
+        const suggestionsReady = await waitFor(
+          `document.querySelectorAll('[data-testid="suggestion-card"]').length >= 1`
+        )
+        if (!suggestionsReady) {
+          fail('the recommendation strip did not render')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await capture('cairn-smoke-recommendations.png')
+
+        const recommendationCount = await evaluate<number>(
+          `document.querySelectorAll('[data-testid="suggestion-card"]').length`
+        )
+        const firstRecommendation = await evaluate<string>(
+          `document.querySelector('[data-testid="suggestion-card"]')?.textContent ?? ''`
+        )
+
+        const refreshed = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="suggestions-refresh"]')
+            if (!(button instanceof HTMLElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!refreshed) {
+          fail('suggestions refresh button not found')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 900))
+
+        console.log(
+          'recommendations:',
+          JSON.stringify({
+            count: recommendationCount,
+            first: firstRecommendation.slice(0, 140)
+          })
+        )
+
+        if (recommendationCount < 1) {
+          fail('no recommendations were rendered')
+          return
+        }
+
+        const openedSuggestion = await evaluate<boolean>(
+          `(() => {
+            const card = document.querySelector('[data-testid="suggestion-card"]')
+            if (!(card instanceof HTMLElement)) return false
+            card.click()
+            return true
+          })()`
+        )
+        if (!openedSuggestion) {
+          fail('could not open a recommendation')
+          return
+        }
+
+        const lessonReopened = await waitFor(
+          `document.querySelector('[data-testid="placement-start"]') !== null`
+        )
+        if (!lessonReopened) {
+          fail('the recommendation did not open the topic')
           return
         }
 
