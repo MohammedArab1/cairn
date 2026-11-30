@@ -33,6 +33,7 @@ const api: Api = {
       ipcRenderer.invoke(IPC.reviewsGrade, nodeId, answer)
   },
   knowledge: {
+    count: () => ipcRenderer.invoke(IPC.knowledgeCount),
     list: (filters) => ipcRenderer.invoke(IPC.knowledgeList, filters),
     detail: (nodeId: string) => ipcRenderer.invoke(IPC.knowledgeDetail, nodeId),
     updateLabel: (nodeId: string, label: string) =>
@@ -51,6 +52,9 @@ const api: Api = {
     answer: (sessionId: string, answer: string) =>
       ipcRenderer.invoke(IPC.placementAnswer, sessionId, answer),
     stop: (sessionId: string) => ipcRenderer.invoke(IPC.placementStop, sessionId)
+  },
+  recommend: {
+    get: (force?: boolean) => ipcRenderer.invoke(IPC.recommendGet, force)
   },
   lessons: {
     workspace: (slug: string) => ipcRenderer.invoke(IPC.lessonsWorkspace, slug),

@@ -182,6 +182,17 @@ export const diagnoseResultSchema = z
     }
   })
 
+export const recommendSuggestionSchema = z.object({
+  topic: z.string().trim().min(2).max(120),
+  nodeIds: z.array(identifier).min(1).max(4),
+  reason: z.string().trim().min(5).max(400),
+  estimatedMinutes: z.number().int().min(10).max(60)
+})
+
+export const recommendResultSchema = z.object({
+  suggestions: z.array(recommendSuggestionSchema).min(1).max(3)
+})
+
 export const applyWritebackSchema = z.object({
   topicSlug: z.string().trim().min(1).max(120),
   proposal: writebackResultSchema

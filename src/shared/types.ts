@@ -17,6 +17,7 @@ import type {
   PlacementStopResult,
   PlanRequest,
   PlanResponse,
+  RecommendResult,
   ReviewGradeResult,
   ReviewQueue,
   SavePlanInput,
@@ -130,6 +131,7 @@ export interface Api {
     grade(nodeId: string, answer: string): Promise<ReviewGradeResult>
   }
   knowledge: {
+    count(): Promise<number>
     list(filters: KnowledgeFilters): Promise<KnowledgeSnapshot>
     detail(nodeId: string): Promise<KnowledgeDetail | null>
     updateLabel(nodeId: string, label: string): Promise<KnowledgeDetail>
@@ -151,6 +153,9 @@ export interface Api {
     start(topicSlug: string): Promise<PlacementStartResult>
     answer(sessionId: string, answer: string): Promise<PlacementAnswerResult>
     stop(sessionId: string): Promise<PlacementStopResult>
+  }
+  recommend: {
+    get(force?: boolean): Promise<RecommendResult>
   }
   app: {
     info(): Promise<AppInfo>

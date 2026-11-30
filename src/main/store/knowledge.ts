@@ -35,6 +35,13 @@ function isDue(node: KnowledgeNode, now: Date): boolean {
   return Number.isFinite(due) && due <= now.getTime()
 }
 
+export function countKnowledgeNodes(db: Db): number {
+  const row = db
+    .prepare('SELECT COUNT(*) AS count FROM nodes WHERE archived_at IS NULL')
+    .get() as { count: number }
+  return Number(row.count)
+}
+
 export function knowledgeSnapshot(
   db: Db,
   filters: KnowledgeFilters = {},

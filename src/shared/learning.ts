@@ -335,3 +335,16 @@ export type PlacementAnswerResult =
 export type PlacementStopResult =
   | { ok: true; view: PlacementView }
   | { ok: false; error: string }
+
+export interface Suggestion {
+  topic: string
+  topicSlug: string
+  nodeIds: string[]
+  nodeLabels: string[]
+  reason: string
+  estimatedMinutes: number
+}
+
+export type RecommendResult =
+  | { ok: true; suggestions: Suggestion[]; source: 'model' | 'frontier' }
+  | { ok: false; error: AiError }

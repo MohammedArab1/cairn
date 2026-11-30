@@ -18,6 +18,7 @@ import type {
   PlacementStartResult,
   PlacementStopResult,
   PlanResponse,
+  RecommendResult,
   ReviewGradeResult,
   ReviewQueue,
   SavePlanResponse,
@@ -29,12 +30,14 @@ import { toAiError } from './ai/errors'
 import { createProvider } from './ai/factory'
 import { beginLesson, gradeLesson, sendLessonMessage } from './ai/lessons'
 import { answerPlacement, startPlacement, stopPlacement } from './ai/placement'
+import { getRecommendations } from './ai/recommend'
 import { gradeReview } from './ai/reviews'
 import { applyWritebackSchema, planRequestSchema, savePlanSchema } from './ai/schemas'
 import {
   addKnowledgeEdge,
   addKnowledgeNode,
   archiveKnowledgeNode,
+  countKnowledgeNodes,
   knowledgeDetail,
   knowledgeSnapshot,
   markKnowledgeNode,
@@ -314,6 +317,12 @@ export function registerIpc(): void {
     topicSlug: z.string().trim().min(1).max(120),
     prereqId: z.string().min(1).max(200).nullable().optional(),
     relatedId: z.string().min(1).max(200).nullable().optional()
+  })
+
+  ipcMain.handle(IPC.knowledgeCount, (): number => countKnowledgeNodes(getDb()))
+
+  ipcMain.handle(IPC.recommendGet, (_event, forceInput: unknown): Promise<RecommendResult> => {
+    return getRecommendations(getDb(), getSettings(), forceInput === true)
   })
 
   ipcMain.handle(IPC.knowledgeList, (_event, input: unknown): KnowledgeSnapshot => {

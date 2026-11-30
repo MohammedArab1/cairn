@@ -28,6 +28,8 @@ export const IPC = {
   knowledgeAddEdge: 'knowledge:add-edge',
   knowledgeRemoveEdge: 'knowledge:remove-edge',
   knowledgeArchive: 'knowledge:archive',
+  knowledgeCount: 'knowledge:count',
+  recommendGet: 'recommend:get',
   placementStart: 'placement:start',
   placementAnswer: 'placement:answer',
   placementStop: 'placement:stop',
