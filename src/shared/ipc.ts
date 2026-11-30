@@ -17,6 +17,9 @@ export const IPC = {
   lessonsGrade: 'lessons:grade',
   lessonsApplyWriteback: 'lessons:apply-writeback',
   lessonDelta: 'lesson:delta',
+  reviewsDue: 'reviews:due',
+  reviewsCount: 'reviews:count',
+  reviewsGrade: 'reviews:grade',
   appInfo: 'app:info',
   appOpenDataFolder: 'app:open-data-folder'
 } as const

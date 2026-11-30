@@ -10,6 +10,8 @@ import type {
   LessonWorkspace,
   PlanRequest,
   PlanResponse,
+  ReviewGradeResult,
+  ReviewQueue,
   SavePlanInput,
   SavePlanResponse,
   TopicSummary
@@ -114,6 +116,11 @@ export interface Api {
     grade(sessionId: string, answer: string): Promise<LessonGradeResult>
     applyWriteback(input: ApplyWritebackInput): Promise<ApplyWritebackResult>
     onDelta(callback: (event: LessonDeltaEvent) => void): () => void
+  }
+  reviews: {
+    due(): Promise<ReviewQueue>
+    count(): Promise<number>
+    grade(nodeId: string, answer: string): Promise<ReviewGradeResult>
   }
   app: {
     info(): Promise<AppInfo>

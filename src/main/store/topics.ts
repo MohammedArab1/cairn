@@ -149,6 +149,13 @@ export function getStep(db: Db, id: string): PlanStep | null {
   return row ? mapStep(row) : null
 }
 
+export function findStepByCapability(db: Db, capabilityId: string): PlanStep | null {
+  const row = db
+    .prepare('SELECT * FROM steps WHERE capability_id = ? ORDER BY position ASC LIMIT 1')
+    .get(capabilityId)
+  return row ? mapStep(row) : null
+}
+
 export function listSteps(db: Db, topicSlug: string): PlanStep[] {
   const rows = db
     .prepare('SELECT * FROM steps WHERE topic_slug = ? ORDER BY position ASC')

@@ -13,6 +13,8 @@ import type {
   LessonSessionView,
   LessonWorkspace,
   PlanResponse,
+  ReviewGradeResult,
+  ReviewQueue,
   SavePlanResponse,
   TopicSummary
 } from '../shared/learning'
@@ -21,6 +23,7 @@ import { runIntake, runPlan } from './ai/actions'
 import { toAiError } from './ai/errors'
 import { createProvider } from './ai/factory'
 import { beginLesson, gradeLesson, sendLessonMessage } from './ai/lessons'
+import { gradeReview } from './ai/reviews'
 import { applyWritebackSchema, planRequestSchema, savePlanSchema } from './ai/schemas'
 import { clearApiKey, encryptionAvailable, hasApiKey, setApiKey } from './keys'
 import { countPromptFiles, promptsTargetDir } from './prompts'
@@ -32,6 +35,7 @@ import {
   openLessonSession
 } from './store/lessons'
 import { savePlan } from './store/plans'
+import { countDueReviews, listDueReviews } from './store/reviews'
 import { getSettings, setSettings } from './store/settings'
 
 function message(error: unknown): string {
@@ -250,6 +254,28 @@ export function registerIpc(): void {
         return applyWriteback(getDb(), parsed)
       } catch (error) {
         return { ok: false, error: error instanceof Error ? error.message : String(error) }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC.reviewsDue, (): ReviewQueue => listDueReviews(getDb()))
+
+  ipcMain.handle(IPC.reviewsCount, (): number => countDueReviews(getDb()))
+
+  ipcMain.handle(
+    IPC.reviewsGrade,
+    async (
+      _event,
+      nodeInput: unknown,
+      answerInput: unknown
+    ): Promise<ReviewGradeResult> => {
+      try {
+        const nodeId = z.string().min(1).max(200).parse(nodeInput)
+        const answer = z.string().trim().min(1).max(8000).parse(answerInput)
+        const review = await gradeReview(getDb(), getSettings(), nodeId, answer)
+        return { ok: true, review }
+      } catch (error) {
+        return { ok: false, error: toAiError(error) }
       }
     }
   )

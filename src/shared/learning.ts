@@ -178,3 +178,38 @@ export interface LessonDeltaEvent {
   sessionId: string
   delta: string
 }
+
+export interface ReviewItem {
+  nodeId: string
+  label: string
+  topicSlug: string
+  topicTitle: string
+  dueAt: string
+  overdueDays: number
+  intervalDays: number
+  ease: number
+  confidence: number
+  status: string
+  question: string
+  rubric: string[]
+  lastTestedAt: string | null
+}
+
+export interface ReviewQueue {
+  items: ReviewItem[]
+  count: number
+}
+
+export interface ReviewGradePayload {
+  result: 'pass' | 'partial' | 'fail'
+  feedback: string
+  missedPoints: string[]
+  evidenceNote: string
+  nextReviewAt: string
+  intervalDays: number
+  ease: number
+}
+
+export type ReviewGradeResult =
+  | { ok: true; review: ReviewGradePayload }
+  | { ok: false; error: AiError }

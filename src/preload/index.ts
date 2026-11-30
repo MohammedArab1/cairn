@@ -26,6 +26,12 @@ const api: Api = {
     list: () => ipcRenderer.invoke(IPC.topicsList),
     savePlan: (input) => ipcRenderer.invoke(IPC.topicsSavePlan, input)
   },
+  reviews: {
+    due: () => ipcRenderer.invoke(IPC.reviewsDue),
+    count: () => ipcRenderer.invoke(IPC.reviewsCount),
+    grade: (nodeId: string, answer: string) =>
+      ipcRenderer.invoke(IPC.reviewsGrade, nodeId, answer)
+  },
   lessons: {
     workspace: (slug: string) => ipcRenderer.invoke(IPC.lessonsWorkspace, slug),
     open: (slug: string, stepId: string) => ipcRenderer.invoke(IPC.lessonsOpen, slug, stepId),
