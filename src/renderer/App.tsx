@@ -31,7 +31,7 @@ function renderRoute(route: Route): React.JSX.Element {
 
 export default function App(): React.JSX.Element {
   const route = useUi((state) => state.route)
-  const wide = route === 'learn'
+  const wide = route === 'learn' || route === 'knowledge'
 
   return (
     <div className="flex h-full">
