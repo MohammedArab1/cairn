@@ -428,6 +428,117 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
           return
         }
 
+        const capability = getDb()
+          .prepare('SELECT capability_id FROM steps ORDER BY position ASC LIMIT 1')
+          .get() as { capability_id: string }
+        const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+
+        getDb()
+          .prepare('UPDATE nodes SET next_review_at = ? WHERE id = ?')
+          .run(yesterday, capability.capability_id)
+
+        const reviewNavigation = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="nav-review"]')
+            if (!(button instanceof HTMLElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!reviewNavigation) {
+          fail('review navigation button not found')
+          return
+        }
+
+        const reviewReady = await waitFor(
+          `document.querySelectorAll('[data-testid="review-item"]').length >= 1`
+        )
+        if (!reviewReady) {
+          fail('the review queue did not render')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await capture('cairn-smoke-review-queue.png')
+
+        const startedReview = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="review-start"]')
+            if (!(button instanceof HTMLElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!startedReview) {
+          fail('review start button not found')
+          return
+        }
+
+        const reviewCard = await waitFor(
+          `document.querySelector('[data-testid="review-answer"]') !== null`
+        )
+        if (!reviewCard) {
+          fail('the review card did not open')
+          return
+        }
+
+        const typedReview = await evaluate<boolean>(
+          `(() => {
+            const input = document.querySelector('[data-testid="review-answer"]')
+            if (!(input instanceof HTMLTextAreaElement)) return false
+            const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+            if (!setter) return false
+            setter.call(
+              input,
+              'The passage names no one and dates nothing, so the identification is an inference. The Syriac legend is the strongest evidence, but its dating is contested, which is the weakest point.'
+            )
+            input.dispatchEvent(new Event('input', { bubbles: true }))
+            return true
+          })()`
+        )
+        if (!typedReview) {
+          fail('review answer input not found')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 150))
+        if (!(await clickButton('Submit answer'))) {
+          fail('review submit button not found')
+          return
+        }
+
+        const reviewResult = await waitFor(
+          `document.querySelector('[data-testid="review-result"]') !== null`
+        )
+        if (!reviewResult) {
+          fail('the review result did not render')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await capture('cairn-smoke-review-result.png')
+
+        const reviewEvidence = getDb()
+          .prepare("SELECT COUNT(*) AS count FROM evidence WHERE kind = 'review'")
+          .get() as { count: number }
+        const scheduled = getDb()
+          .prepare('SELECT interval_days, ease FROM nodes WHERE id = ?')
+          .get(capability.capability_id) as { interval_days: number; ease: number }
+
+        console.log(
+          'review:',
+          JSON.stringify({
+            evidence: Number(reviewEvidence.count),
+            intervalDays: Number(scheduled.interval_days),
+            ease: Number(scheduled.ease)
+          })
+        )
+
+        if (Number(reviewEvidence.count) < 1 || Number(scheduled.interval_days) !== 3) {
+          fail('the review did not reschedule correctly')
+          return
+        }
+
         app.quit()
       } catch (error) {
         fail(error instanceof Error ? error.message : String(error))
