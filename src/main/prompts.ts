@@ -1,0 +1,46 @@
+import { app } from 'electron'
+import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'fs'
+import { join } from 'path'
+
+export const PROMPT_FILES = [
+  'system',
+  'intake',
+  'plan',
+  'teach',
+  'grade',
+  'diagnose',
+  'writeback',
+  'recommend'
+] as const
+
+export function promptsSourceDir(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'prompts')
+    : join(app.getAppPath(), 'resources', 'prompts')
+}
+
+export function promptsTargetDir(): string {
+  return join(app.getPath('userData'), 'data', 'prompts')
+}
+
+export function ensurePrompts(): { dir: string; count: number } {
+  const source = promptsSourceDir()
+  const target = promptsTargetDir()
+  mkdirSync(target, { recursive: true })
+
+  for (const name of PROMPT_FILES) {
+    const from = join(source, `${name}.md`)
+    const to = join(target, `${name}.md`)
+    if (existsSync(from) && !existsSync(to)) copyFileSync(from, to)
+  }
+
+  return { dir: target, count: countPromptFiles() }
+}
+
+export function countPromptFiles(): number {
+  try {
+    return readdirSync(promptsTargetDir()).filter((file) => file.endsWith('.md')).length
+  } catch {
+    return 0
+  }
+}
