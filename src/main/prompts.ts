@@ -4,6 +4,8 @@ import { join } from 'path'
 
 export const PROMPT_FILES = [
   'system',
+  'quick',
+  'quick-capture',
   'intake',
   'plan',
   'teach',

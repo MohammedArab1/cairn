@@ -380,3 +380,33 @@ export interface ProgressOverview {
   averageRating: number | null
   recentRatings: RatingEntry[]
 }
+
+export interface QuickAdded {
+  id: string
+  label: string
+}
+
+export interface QuickAskMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface QuickAskInput {
+  requestId: string
+  messages: QuickAskMessage[]
+  question: string
+}
+
+export interface QuickCaptureInput {
+  question: string
+  answer: string
+}
+
+export type QuickAskResult =
+  | { ok: true; message: string }
+  | { ok: false; error: AiError }
+
+export interface QuickDeltaEvent {
+  requestId: string
+  delta: string
+}

@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { IpcRendererEvent } from 'electron'
 import { IPC } from '../shared/ipc'
-import type { LessonDeltaEvent } from '../shared/learning'
+import type { LessonDeltaEvent, QuickDeltaEvent } from '../shared/learning'
 import type { Api, Settings } from '../shared/types'
 
 const api: Api = {
@@ -45,7 +45,8 @@ const api: Api = {
       ipcRenderer.invoke(IPC.knowledgeAddEdge, fromId, toId, kind),
     removeEdge: (fromId: string, toId: string, kind) =>
       ipcRenderer.invoke(IPC.knowledgeRemoveEdge, fromId, toId, kind),
-    archive: (nodeId: string) => ipcRenderer.invoke(IPC.knowledgeArchive, nodeId)
+    archive: (nodeId: string) => ipcRenderer.invoke(IPC.knowledgeArchive, nodeId),
+    delete: (nodeId: string) => ipcRenderer.invoke(IPC.knowledgeDelete, nodeId)
   },
   placement: {
     start: (topicSlug: string) => ipcRenderer.invoke(IPC.placementStart, topicSlug),
@@ -61,6 +62,16 @@ const api: Api = {
     rate: (metricId: number, rating: number, note: string) =>
       ipcRenderer.invoke(IPC.metricsRate, metricId, rating, note),
     export: () => ipcRenderer.invoke(IPC.metricsExport)
+  },
+  quick: {
+    ask: (input) => ipcRenderer.invoke(IPC.quickAsk, input),
+    capture: (input) => ipcRenderer.invoke(IPC.quickCapture, input),
+    onDelta: (callback) => {
+      const listener = (_event: IpcRendererEvent, payload: QuickDeltaEvent): void =>
+        callback(payload)
+      ipcRenderer.on(IPC.quickDelta, listener)
+      return () => ipcRenderer.removeListener(IPC.quickDelta, listener)
+    }
   },
   data: {
     export: () => ipcRenderer.invoke(IPC.dataExport),

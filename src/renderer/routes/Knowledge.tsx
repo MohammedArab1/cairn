@@ -7,6 +7,7 @@ import type {
 import { GraphCanvas } from '../components/GraphCanvas'
 import { KnowledgeDetail } from '../components/KnowledgeDetail'
 import { PageHeader } from '../components/PageHeader'
+import { Portal } from '../components/Portal'
 import { StatusBadge } from '../components/StatusBadge'
 import { Button, inputClass } from '../components/ui'
 import { useUi } from '../lib/ui'
@@ -426,83 +427,106 @@ export default function Knowledge(): React.JSX.Element {
       ) : null}
 
       {addOpen ? (
-        <div className="fixed inset-0 z-40 flex items-center justify-center p-6">
-          <button
-            type="button"
-            aria-label="Close add capability"
-            className="absolute inset-0 bg-ink/25"
-            onClick={() => setAddOpen(false)}
-          />
-          <div className="relative w-full max-w-md rounded-2xl border border-line bg-paper p-6 shadow-2xl">
-            <h2 className="font-serif text-2xl text-ink">Add a capability</h2>
-            <p className="mt-1 text-sm leading-relaxed text-muted">
-              Use this for something you already know, or a gap you want to track.
-            </p>
+        <Portal>
+          <div className="fixed inset-0 z-40 flex items-center justify-center p-6">
+            <button
+              type="button"
+              aria-label="Close add capability"
+              className="absolute inset-0 bg-ink/25"
+              onClick={() => setAddOpen(false)}
+            />
+            <div
+              data-testid="add-node-modal"
+              className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-line bg-paper p-6 shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+                    Knowledge
+                  </p>
+                  <h2 className="mt-1 font-serif text-2xl text-ink">Add a capability</h2>
+                  <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">
+                    Use this for something you already know, or a gap you want to track. A good label
+                    is a “can do” statement, not a topic name.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close"
+                  onClick={() => setAddOpen(false)}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-lg text-stone-500 transition hover:bg-sand hover:text-ink"
+                >
+                  ×
+                </button>
+              </div>
 
-            <label className="mt-4 block">
-              <span className="text-[13px] font-medium text-ink">Label</span>
-              <input
-                data-testid="add-node-label"
-                value={addLabel}
-                onChange={(event) => setAddLabel(event.target.value)}
-                placeholder="Can explain …"
-                className={`${inputClass} mt-2`}
-              />
-            </label>
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <label className="block sm:col-span-2">
+                  <span className="text-[13px] font-medium text-ink">Label</span>
+                  <input
+                    data-testid="add-node-label"
+                    value={addLabel}
+                    onChange={(event) => setAddLabel(event.target.value)}
+                    placeholder="Can explain …"
+                    className={`${inputClass} mt-2`}
+                  />
+                </label>
 
-            <label className="mt-3 block">
-              <span className="text-[13px] font-medium text-ink">Topic</span>
-              <select
-                value={addTopic}
-                onChange={(event) => setAddTopic(event.target.value)}
-                className={`${inputClass} mt-2`}
-              >
-                {!hasAddTopic && addTopic !== 'general' ? (
-                  <option value={addTopic}>{addTopic}</option>
-                ) : null}
-                {topicOptions.map((item) => (
-                  <option key={item.slug} value={item.slug}>
-                    {item.title}
-                  </option>
-                ))}
-                <option value="general">General</option>
-              </select>
-            </label>
+                <label className="block">
+                  <span className="text-[13px] font-medium text-ink">Topic</span>
+                  <select
+                    value={addTopic}
+                    onChange={(event) => setAddTopic(event.target.value)}
+                    className={`${inputClass} mt-2`}
+                  >
+                    {!hasAddTopic && addTopic !== 'general' ? (
+                      <option value={addTopic}>{addTopic}</option>
+                    ) : null}
+                    {topicOptions.map((item) => (
+                      <option key={item.slug} value={item.slug}>
+                        {item.title}
+                      </option>
+                    ))}
+                    <option value="general">General</option>
+                  </select>
+                </label>
 
-            <label className="mt-3 block">
-              <span className="text-[13px] font-medium text-ink">Prerequisite (optional)</span>
-              <select
-                value={addPrereq}
-                onChange={(event) => setAddPrereq(event.target.value)}
-                className={`${inputClass} mt-2`}
-              >
-                <option value="">None</option>
-                {nodes.map((node) => (
-                  <option key={node.id} value={node.id}>
-                    {node.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <label className="block">
+                  <span className="text-[13px] font-medium text-ink">Prerequisite (optional)</span>
+                  <select
+                    value={addPrereq}
+                    onChange={(event) => setAddPrereq(event.target.value)}
+                    className={`${inputClass} mt-2`}
+                  >
+                    <option value="">None</option>
+                    {nodes.map((node) => (
+                      <option key={node.id} value={node.id}>
+                        {node.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
 
-            {addError ? <p className="mt-3 text-sm text-red-700">{addError}</p> : null}
+              {addError ? <p className="mt-3 text-sm text-red-700">{addError}</p> : null}
 
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="primary"
-                data-testid="add-node-submit"
-                disabled={addBusy || addLabel.trim().length < 3}
-                onClick={() => void addNode()}
-              >
-                {addBusy ? 'Adding…' : 'Add capability'}
-              </Button>
-              <Button type="button" onClick={() => setAddOpen(false)}>
-                Cancel
-              </Button>
+              <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+                <Button type="button" onClick={() => setAddOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  data-testid="add-node-submit"
+                  disabled={addBusy || addLabel.trim().length < 3}
+                  onClick={() => void addNode()}
+                >
+                  {addBusy ? 'Adding…' : 'Add capability'}
+                </Button>
+              </div>
             </div>
           </div>
-        </div>
+        </Portal>
       ) : null}
     </div>
   )

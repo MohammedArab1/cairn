@@ -254,3 +254,17 @@ export function archiveKnowledgeNode(db: Db, nodeId: string): void {
   if (!getNode(db, nodeId)) throw new Error('Capability not found.')
   archiveNode(db, nodeId)
 }
+
+export function deleteKnowledgeNode(db: Db, nodeId: string): void {
+  if (!getNode(db, nodeId)) throw new Error('Capability not found.')
+
+  const steps = db
+    .prepare('SELECT COUNT(*) AS count FROM steps WHERE capability_id = ?')
+    .get(nodeId) as { count: number }
+
+  if (Number(steps.count) > 0) {
+    throw new Error('This capability is used by a plan step. Archive it instead.')
+  }
+
+  db.prepare('DELETE FROM nodes WHERE id = ?').run(nodeId)
+}

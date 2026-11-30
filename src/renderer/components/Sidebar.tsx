@@ -13,6 +13,15 @@ const items: Array<{ route: Route; label: string; icon: React.JSX.Element }> = [
     )
   },
   {
+    route: 'ask',
+    label: 'Ask',
+    icon: (
+      <svg viewBox="0 0 20 20" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <path d="M3.5 5.5A1.5 1.5 0 0 1 5 4h10a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 15 14H9l-4 3v-3H5a1.5 1.5 0 0 1-1.5-1.5v-7Z" />
+      </svg>
+    )
+  },
+  {
     route: 'review',
     label: 'Review',
     icon: (

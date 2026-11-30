@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Sidebar } from './components/Sidebar'
 import { useUi, type Route } from './lib/ui'
+import Ask from './routes/Ask'
 import Home from './routes/Home'
 import Intake from './routes/Intake'
 import Knowledge from './routes/Knowledge'
@@ -14,6 +15,8 @@ function renderRoute(route: Route): React.JSX.Element {
   switch (route) {
     case 'home':
       return <Home />
+    case 'ask':
+      return <Ask />
     case 'intake':
       return <Intake />
     case 'plan':

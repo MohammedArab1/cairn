@@ -182,6 +182,41 @@ export const diagnoseResultSchema = z
     }
   })
 
+export const quickAskInputSchema: z.ZodType<
+  import('../../shared/learning').QuickAskInput
+> = z.object({
+  requestId: z.string().min(1).max(120),
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'assistant']),
+        content: z.string().max(8000)
+      })
+    )
+    .max(20)
+    .default([]),
+  question: z.string().trim().min(1).max(4000)
+})
+
+export const quickCaptureRequestSchema: z.ZodType<
+  import('../../shared/learning').QuickCaptureInput
+> = z.object({
+  question: z.string().trim().min(1).max(4000),
+  answer: z.string().trim().min(1).max(20000)
+})
+
+export const quickCaptureSchema = z.object({
+  topic: z.string().trim().max(120).default(''),
+  capabilities: z
+    .array(
+      z.object({
+        label: z.string().trim().min(3).max(220)
+      })
+    )
+    .max(3)
+    .default([])
+})
+
 export const recommendSuggestionSchema = z.object({
   topic: z.string().trim().min(2).max(120),
   nodeIds: z.array(identifier).min(1).max(4),

@@ -26,6 +26,7 @@ import type {
   PlacementStopResult,
   PlanResponse,
   ProgressOverview,
+  QuickAskResult,
   RecommendResult,
   ReviewGradeResult,
   ReviewQueue,
@@ -47,14 +48,22 @@ import { toAiError } from './ai/errors'
 import { createProvider } from './ai/factory'
 import { beginLesson, gradeLesson, sendLessonMessage } from './ai/lessons'
 import { answerPlacement, startPlacement, stopPlacement } from './ai/placement'
+import { askQuick, captureQuickAnswer } from './ai/quick'
 import { getRecommendations } from './ai/recommend'
 import { gradeReview } from './ai/reviews'
-import { applyWritebackSchema, planRequestSchema, savePlanSchema } from './ai/schemas'
+import {
+  applyWritebackSchema,
+  planRequestSchema,
+  quickAskInputSchema,
+  quickCaptureRequestSchema,
+  savePlanSchema
+} from './ai/schemas'
 import {
   addKnowledgeEdge,
   addKnowledgeNode,
   archiveKnowledgeNode,
   countKnowledgeNodes,
+  deleteKnowledgeNode,
   knowledgeDetail,
   knowledgeSnapshot,
   markKnowledgeNode,
@@ -415,6 +424,10 @@ export function registerIpc(): void {
     archiveKnowledgeNode(getDb(), knowledgeNodeSchema.parse(input))
   })
 
+  ipcMain.handle(IPC.knowledgeDelete, (_event, input: unknown): void => {
+    deleteKnowledgeNode(getDb(), knowledgeNodeSchema.parse(input))
+  })
+
   ipcMain.handle(
     IPC.placementStart,
     async (_event, input: unknown): Promise<PlacementStartResult> => {
@@ -447,6 +460,31 @@ export function registerIpc(): void {
   ipcMain.handle(IPC.placementStop, (_event, input: unknown): PlacementStopResult => {
     const sessionId = z.string().min(1).max(120).parse(input)
     return stopPlacement(sessionId)
+  })
+
+  ipcMain.handle(
+    IPC.quickAsk,
+    async (event, input: unknown): Promise<QuickAskResult> => {
+      try {
+        const parsed = quickAskInputSchema.parse(input)
+        const message = await askQuick(getSettings(), parsed, (delta) => {
+          if (!event.sender.isDestroyed()) {
+            event.sender.send(IPC.quickDelta, {
+              requestId: parsed.requestId,
+              delta
+            })
+          }
+        })
+        return { ok: true, message }
+      } catch (error) {
+        return { ok: false, error: toAiError(error) }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC.quickCapture, async (_event, input: unknown) => {
+    const parsed = quickCaptureRequestSchema.parse(input)
+    return captureQuickAnswer(getDb(), getSettings(), parsed)
   })
 
   ipcMain.handle(IPC.metricsOverview, (): ProgressOverview => progressOverview(getDb()))

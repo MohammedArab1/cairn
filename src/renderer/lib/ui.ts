@@ -8,6 +8,7 @@ import type {
 
 export type Route =
   | 'home'
+  | 'ask'
   | 'intake'
   | 'plan'
   | 'learn'

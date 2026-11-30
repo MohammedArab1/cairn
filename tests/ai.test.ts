@@ -8,6 +8,8 @@ import {
   intakeResultSchema,
   planRequestSchema,
   planResultSchema,
+  quickCaptureRequestSchema,
+  quickCaptureSchema,
   recommendResultSchema,
   savePlanSchema,
   writebackResultSchema
@@ -149,6 +151,41 @@ describe('AI schemas', () => {
 
   it('allows a finished diagnosis with empty fields', () => {
     expect(diagnoseResultSchema.safeParse({ done: true }).success).toBe(true)
+  })
+
+  it('accepts a quick-ask capture and an empty capture', () => {
+    expect(
+      quickCaptureSchema.safeParse({
+        topic: 'Monads',
+        capabilities: [{ label: 'Can explain what a monad is' }]
+      }).success
+    ).toBe(true)
+
+    expect(
+      quickCaptureSchema.safeParse({ topic: '', capabilities: [] }).success
+    ).toBe(true)
+  })
+
+  it('rejects a quick-ask capture with a too-short label', () => {
+    expect(
+      quickCaptureSchema.safeParse({
+        topic: 'Monads',
+        capabilities: [{ label: 'X' }]
+      }).success
+    ).toBe(false)
+  })
+
+  it('validates a quick-ask capture request', () => {
+    expect(
+      quickCaptureRequestSchema.safeParse({
+        question: 'What is a monad?',
+        answer: 'A monad is a way to sequence computations.'
+      }).success
+    ).toBe(true)
+
+    expect(
+      quickCaptureRequestSchema.safeParse({ question: '', answer: 'Answer' }).success
+    ).toBe(false)
   })
 
   it('accepts recommendation suggestions', () => {

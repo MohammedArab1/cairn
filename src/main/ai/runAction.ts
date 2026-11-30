@@ -13,6 +13,7 @@ export type ActionName =
   | 'writeback'
   | 'diagnose'
   | 'recommend'
+  | 'quick-capture'
 
 type Validation<T> = { ok: true; data: T } | { ok: false; error: string }
 

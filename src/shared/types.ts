@@ -18,6 +18,11 @@ import type {
   PlanRequest,
   PlanResponse,
   ProgressOverview,
+  QuickAdded,
+  QuickAskInput,
+  QuickAskResult,
+  QuickCaptureInput,
+  QuickDeltaEvent,
   RecommendResult,
   ReviewGradeResult,
   ReviewQueue,
@@ -153,6 +158,7 @@ export interface Api {
       kind: 'prereq' | 'related'
     ): Promise<KnowledgeDetail>
     archive(nodeId: string): Promise<void>
+    delete(nodeId: string): Promise<void>
   }
   placement: {
     start(topicSlug: string): Promise<PlacementStartResult>
@@ -166,6 +172,11 @@ export interface Api {
     overview(): Promise<ProgressOverview>
     rate(metricId: number, rating: number, note: string): Promise<MetricsRateResult>
     export(): Promise<DataActionResult>
+  }
+  quick: {
+    ask(input: QuickAskInput): Promise<QuickAskResult>
+    capture(input: QuickCaptureInput): Promise<QuickAdded[]>
+    onDelta(callback: (event: QuickDeltaEvent) => void): () => void
   }
   data: {
     export(): Promise<DataActionResult>

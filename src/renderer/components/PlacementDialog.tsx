@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PlacementGrade, PlacementView } from '../../shared/learning'
+import { Portal } from './Portal'
 import { Button, inputClass } from './ui'
 
 function resultTone(result: PlacementGrade['result']): string {
@@ -107,8 +108,9 @@ export function PlacementDialog({
   const summary = view?.summary ?? null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
-      <div className="absolute inset-0 bg-ink/35" />
+    <Portal>
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
+        <div className="absolute inset-0 bg-ink/35" />
 
       <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-y-auto rounded-2xl border border-line bg-paper p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
@@ -276,6 +278,7 @@ export function PlacementDialog({
           </div>
         ) : null}
       </div>
-    </div>
+      </div>
+    </Portal>
   )
 }

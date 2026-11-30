@@ -638,6 +638,62 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
         await new Promise((resolve) => setTimeout(resolve, 400))
         await capture('cairn-smoke-knowledge-list.png')
 
+        const openedAdd = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="knowledge-add"]')
+            if (!(button instanceof HTMLElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!openedAdd) {
+          fail('add capability button not found')
+          return
+        }
+
+        const addModalReady = await waitFor(
+          `document.querySelector('[data-testid="add-node-modal"]') !== null`
+        )
+        if (!addModalReady) {
+          fail('the add capability modal did not open')
+          return
+        }
+
+        const addModalMounted = await evaluate<boolean>(
+          `(() => {
+            const modal = document.querySelector('[data-testid="add-node-modal"]')
+            if (!(modal instanceof HTMLElement)) return false
+            const overlay = modal.parentElement
+            if (!(overlay instanceof HTMLElement)) return false
+            const overlayRect = overlay.getBoundingClientRect()
+            const modalRect = modal.getBoundingClientRect()
+            return (
+              Math.abs(overlayRect.width - window.innerWidth) <= 1 &&
+              Math.abs(overlayRect.height - window.innerHeight) <= 1 &&
+              modalRect.width >= 500
+            )
+          })()`
+        )
+        if (!addModalMounted) {
+          fail('the add capability modal is not covering the full window')
+          return
+        }
+
+        await capture('cairn-smoke-add-capability.png')
+
+        if (!(await clickButton('Cancel'))) {
+          fail('the add capability modal cancel button was not found')
+          return
+        }
+
+        const addModalClosed = await waitFor(
+          `document.querySelector('[data-testid="add-node-modal"]') === null`
+        )
+        if (!addModalClosed) {
+          fail('the add capability modal did not close')
+          return
+        }
+
         const openedKnowledge = await evaluate<boolean>(
           `(() => {
             const row = document.querySelector('[data-testid="knowledge-row"]')
@@ -1043,6 +1099,87 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
           fail('the session rating did not reach the progress screen')
           return
         }
+
+        const askNavigation = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="nav-ask"]')
+            if (!(button instanceof HTMLElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!askNavigation) {
+          fail('ask navigation button not found')
+          return
+        }
+
+        const askReady = await waitFor(
+          `document.querySelector('[data-testid="ask-input"]') !== null`
+        )
+        if (!askReady) {
+          fail('the quick ask screen did not render')
+          return
+        }
+
+        const asked = await evaluate<boolean>(
+          `(() => {
+            const input = document.querySelector('[data-testid="ask-input"]')
+            if (!(input instanceof HTMLTextAreaElement)) return false
+            const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+            if (!setter) return false
+            setter.call(input, 'What is a monad?')
+            input.dispatchEvent(new Event('input', { bubbles: true }))
+            return true
+          })()`
+        )
+        if (!asked) {
+          fail('the quick ask input was not available')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 150))
+        if (!(await clickButton('Send'))) {
+          fail('the quick ask send button was not found')
+          return
+        }
+
+        const askAnswered = await waitFor(
+          `document.querySelector('[data-testid="ask-message"][data-role="assistant"]') !== null`
+        )
+        if (!askAnswered) {
+          fail('the quick ask answer did not arrive')
+          return
+        }
+
+        const askCaptured = await waitFor(
+          `document.querySelector('[data-testid="ask-added"]') !== null`
+        )
+        if (!askCaptured) {
+          fail('the quick ask answer was not added to the knowledge graph')
+          return
+        }
+
+        const quickNode = getDb()
+          .prepare("SELECT id, label FROM nodes WHERE label = 'Can explain the quick-asked topic'")
+          .get() as { id: string; label: string } | undefined
+        const quickEvidence = getDb()
+          .prepare("SELECT COUNT(*) AS count FROM evidence WHERE note LIKE 'Quick ask:%'")
+          .get() as { count: number }
+
+        console.log(
+          'quick ask:',
+          JSON.stringify({
+            node: quickNode?.id ?? null,
+            evidence: Number(quickEvidence.count)
+          })
+        )
+
+        if (!quickNode || Number(quickEvidence.count) < 1) {
+          fail('the quick ask topic was not persisted')
+          return
+        }
+
+        await capture('cairn-smoke-ask.png')
 
         if (consoleErrors.length > 0) {
           console.log('console errors:', JSON.stringify(consoleErrors.slice(0, 5)))

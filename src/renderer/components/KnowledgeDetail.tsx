@@ -5,6 +5,7 @@ import type {
   KnowledgeNodeView,
   ReviewGradePayload
 } from '../../shared/learning'
+import { Portal } from './Portal'
 import { Button, inputClass } from './ui'
 import { StatusBadge } from './StatusBadge'
 
@@ -63,17 +64,19 @@ export function KnowledgeDetail({
 
   if (!detail) {
     return (
-      <div className="fixed inset-0 z-40">
-        <button
-          type="button"
-          aria-label="Close capability details"
-          className="absolute inset-0 bg-ink/25"
-          onClick={onClose}
-        />
-        <aside className="absolute inset-y-0 right-0 flex w-full max-w-[480px] items-center justify-center border-l border-line bg-paper p-8 shadow-2xl">
-          <p className="text-sm text-muted">{loading ? 'Loading capability…' : 'Capability not found.'}</p>
-        </aside>
-      </div>
+      <Portal>
+        <div className="fixed inset-0 z-40">
+          <button
+            type="button"
+            aria-label="Close capability details"
+            className="absolute inset-0 bg-ink/25"
+            onClick={onClose}
+          />
+          <aside className="absolute inset-y-0 right-0 flex w-full max-w-[480px] items-center justify-center border-l border-line bg-paper p-8 shadow-2xl">
+            <p className="text-sm text-muted">{loading ? 'Loading capability…' : 'Capability not found.'}</p>
+          </aside>
+        </div>
+      </Portal>
     )
   }
 
@@ -166,21 +169,42 @@ export function KnowledgeDetail({
     }
   }
 
+  async function deleteNode(): Promise<void> {
+    if (!detail) return
+    if (
+      !window.confirm(
+        'Delete this capability permanently? Its evidence and links are removed too. This cannot be undone. If it belongs to a plan, use Archive instead.'
+      )
+    ) {
+      return
+    }
+
+    setError(null)
+    try {
+      await window.api.knowledge.delete(detail.node.id)
+      onClose()
+      await onChanged()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught))
+    }
+  }
+
   const targets = nodes.filter((node) => node.id !== detail.node.id)
 
   return (
-    <div className="fixed inset-0 z-40">
-      <button
-        type="button"
-        aria-label="Close capability details"
-        className="absolute inset-0 bg-ink/25"
-        onClick={onClose}
-      />
+    <Portal>
+      <div className="fixed inset-0 z-40">
+        <button
+          type="button"
+          aria-label="Close capability details"
+          className="absolute inset-0 bg-ink/25"
+          onClick={onClose}
+        />
 
-      <aside
-        data-testid="knowledge-detail"
-        className="absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col border-l border-line bg-paper shadow-2xl"
-      >
+        <aside
+          data-testid="knowledge-detail"
+          className="absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col border-l border-line bg-paper shadow-2xl"
+        >
         <header className="flex items-center justify-between border-b border-line px-5 py-4">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
             Capability
@@ -463,16 +487,23 @@ export function KnowledgeDetail({
           ) : null}
 
           <div className="border-t border-line pt-4">
-            <Button type="button" variant="danger" onClick={() => void archive()}>
-              Archive capability
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="danger" onClick={() => void archive()}>
+                Archive capability
+              </Button>
+              <Button type="button" variant="danger" onClick={() => void deleteNode()}>
+                Delete permanently
+              </Button>
+            </div>
             <p className="mt-2 text-xs leading-relaxed text-muted">
-              Archiving hides it from the graph, the list, and reviews. Evidence stays in the
-              database.
+              Archiving hides it from the graph, the list, and reviews while keeping its evidence.
+              Deleting removes the capability and its evidence; it is refused if a plan step still
+              uses it.
             </p>
           </div>
         </div>
       </aside>
-    </div>
+      </div>
+    </Portal>
   )
 }

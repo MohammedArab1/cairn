@@ -4,13 +4,14 @@ import {
   addKnowledgeNode,
   archiveKnowledgeNode,
   countKnowledgeNodes,
+  deleteKnowledgeNode,
   knowledgeDetail,
   knowledgeSnapshot,
   markKnowledgeNode,
   removeKnowledgeEdge,
   updateKnowledgeLabel
 } from '../src/main/store/knowledge'
-import { addEdge, addEvidence, addNodes } from '../src/main/store/nodes'
+import { addEdge, addEvidence, addNodes, getNode } from '../src/main/store/nodes'
 import type { Db } from '../src/main/store/sqlite'
 import { createSteps, createTopic } from '../src/main/store/topics'
 import { NOW, testDb } from './helpers'
@@ -229,5 +230,30 @@ describe('knowledge edges', () => {
       'knowledge.c'
     ])
     expect(snapshot.edges).toHaveLength(1)
+  })
+
+  it('deletes a manual capability and its evidence', () => {
+    const db = testDb()
+    setup(db)
+
+    const created = addKnowledgeNode(db, {
+      label: 'Can explain D',
+      topicSlug: 'knowledge'
+    })
+    markKnowledgeNode(db, created.node.id, 'pass')
+    deleteKnowledgeNode(db, created.node.id)
+
+    expect(getNode(db, created.node.id)).toBeNull()
+    const evidence = db
+      .prepare('SELECT COUNT(*) AS count FROM evidence WHERE node_id = ?')
+      .get(created.node.id) as { count: number }
+    expect(Number(evidence.count)).toBe(0)
+  })
+
+  it('refuses to delete a capability used by a plan step', () => {
+    const db = testDb()
+    setup(db)
+
+    expect(() => deleteKnowledgeNode(db, 'knowledge.a')).toThrow(/plan step/)
   })
 })
