@@ -1,7 +1,8 @@
+import { writeFileSync } from 'fs'
 import { join } from 'path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
-import { backupDatabase } from '../src/main/store/backup'
+import { backupDatabase, isValidBackup } from '../src/main/store/backup'
 import { getNode, listNodes } from '../src/main/store/nodes'
 import { runMigrations } from '../src/main/store/migrate'
 import { migrations } from '../src/main/store/migrations'
@@ -61,6 +62,18 @@ describe('backup', () => {
     }
     expect(row.label).toBe('Can survive a backup')
     copy.close()
+  })
+
+  it('validates a Cairn backup and rejects a foreign file', () => {
+    const db = testDb()
+    const target = join(tempDir('cairn-valid-'), 'copy.db')
+    backupDatabase(db, target)
+
+    expect(isValidBackup(target)).toBe(true)
+
+    const bad = join(tempDir('cairn-bad-'), 'bad.db')
+    writeFileSync(bad, 'this is not a database')
+    expect(isValidBackup(bad)).toBe(false)
   })
 
   it('can reopen a backup through the normal migration path', () => {

@@ -94,6 +94,8 @@ export interface SaveResult {
   settings?: Settings
 }
 
+export type DataActionResult = { ok: true; path?: string } | { ok: false; error: string }
+
 export interface Api {
   settings: {
     get(): Promise<Settings>
@@ -156,6 +158,12 @@ export interface Api {
   }
   recommend: {
     get(force?: boolean): Promise<RecommendResult>
+  }
+  data: {
+    export(): Promise<DataActionResult>
+    backup(): Promise<DataActionResult>
+    restore(): Promise<DataActionResult>
+    reset(): Promise<DataActionResult>
   }
   app: {
     info(): Promise<AppInfo>

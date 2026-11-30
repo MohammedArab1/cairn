@@ -56,6 +56,12 @@ const api: Api = {
   recommend: {
     get: (force?: boolean) => ipcRenderer.invoke(IPC.recommendGet, force)
   },
+  data: {
+    export: () => ipcRenderer.invoke(IPC.dataExport),
+    backup: () => ipcRenderer.invoke(IPC.dataBackup),
+    restore: () => ipcRenderer.invoke(IPC.dataRestore),
+    reset: () => ipcRenderer.invoke(IPC.dataReset)
+  },
   lessons: {
     workspace: (slug: string) => ipcRenderer.invoke(IPC.lessonsWorkspace, slug),
     open: (slug: string, stepId: string) => ipcRenderer.invoke(IPC.lessonsOpen, slug, stepId),

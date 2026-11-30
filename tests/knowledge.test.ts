@@ -3,6 +3,7 @@ import {
   addKnowledgeEdge,
   addKnowledgeNode,
   archiveKnowledgeNode,
+  countKnowledgeNodes,
   knowledgeDetail,
   knowledgeSnapshot,
   markKnowledgeNode,
@@ -72,6 +73,15 @@ function setup(db: Db): void {
 }
 
 describe('knowledge snapshot', () => {
+  it('counts non-archived capabilities', () => {
+    const db = testDb()
+    setup(db)
+
+    expect(countKnowledgeNodes(db)).toBe(3)
+    archiveKnowledgeNode(db, 'knowledge.a')
+    expect(countKnowledgeNodes(db)).toBe(2)
+  })
+
   it('returns nodes, visible edges, topics, and computed state', () => {
     const db = testDb()
     setup(db)

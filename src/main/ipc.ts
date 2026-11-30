@@ -2,6 +2,7 @@ import { app, ipcMain, shell } from 'electron'
 import { randomUUID } from 'crypto'
 import { z } from 'zod'
 import { IPC } from '../shared/ipc'
+import { backupData, exportData, resetData, restoreData } from './data'
 import { apiKeySchema, settingsSchema } from '../shared/schemas'
 import { FALLBACK_MODELS } from '../shared/fallback-models'
 import type {
@@ -24,7 +25,15 @@ import type {
   SavePlanResponse,
   TopicSummary
 } from '../shared/learning'
-import type { AppInfo, KeyStatus, ModelsResult, SaveResult, Settings, TestResult } from '../shared/types'
+import type {
+  AppInfo,
+  DataActionResult,
+  KeyStatus,
+  ModelsResult,
+  SaveResult,
+  Settings,
+  TestResult
+} from '../shared/types'
 import { runIntake, runPlan } from './ai/actions'
 import { toAiError } from './ai/errors'
 import { createProvider } from './ai/factory'
@@ -430,6 +439,11 @@ export function registerIpc(): void {
     const sessionId = z.string().min(1).max(120).parse(input)
     return stopPlacement(sessionId)
   })
+
+  ipcMain.handle(IPC.dataExport, (): DataActionResult => exportData())
+  ipcMain.handle(IPC.dataBackup, (): DataActionResult => backupData())
+  ipcMain.handle(IPC.dataRestore, (): Promise<DataActionResult> => restoreData())
+  ipcMain.handle(IPC.dataReset, (): DataActionResult => resetData())
 
   ipcMain.handle(IPC.appInfo, (): AppInfo => {
     const info = dbInfo()

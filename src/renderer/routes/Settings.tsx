@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type {
   AppInfo,
+  DataActionResult,
   KeyStatus,
   ModelInfo,
   Settings as AppSettings,
@@ -42,6 +43,8 @@ export default function Settings(): React.JSX.Element {
   const [testResult, setTestResult] = useState<TestResult | null>(null)
   const [testing, setTesting] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [dataStatus, setDataStatus] = useState<UiStatus>({ kind: 'idle' })
+  const [dataPath, setDataPath] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -157,6 +160,33 @@ export default function Settings(): React.JSX.Element {
       setKeyMessage({ kind: 'ok', message: 'Key removed.' })
     } else {
       setKeyMessage({ kind: 'error', message: result.error ?? 'Could not remove the key.' })
+    }
+  }
+
+  async function runDataAction(
+    busy: string,
+    success: string,
+    action: () => Promise<DataActionResult>,
+    confirmation?: string
+  ): Promise<void> {
+    if (confirmation && !window.confirm(confirmation)) return
+
+    setDataStatus({ kind: 'busy', message: busy })
+    setDataPath(null)
+
+    try {
+      const result = await action()
+      if (result.ok) {
+        setDataPath(result.path ?? null)
+        setDataStatus({ kind: 'ok', message: success })
+      } else {
+        setDataStatus({ kind: 'error', message: result.error })
+      }
+    } catch (caught) {
+      setDataStatus({
+        kind: 'error',
+        message: caught instanceof Error ? caught.message : String(caught)
+      })
     }
   }
 
@@ -430,6 +460,74 @@ export default function Settings(): React.JSX.Element {
                 value={info?.nodeSqlite ? 'available' : 'not available'}
               />
             </dl>
+
+            <div className="rounded-xl border border-line bg-sand/30 p-4">
+              <p className="text-sm font-medium text-ink">Export, backup, restore</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                Export writes JSON and CSV. Backup writes a SQLite snapshot you can restore later.
+                Restoring or resetting restarts the app.
+              </p>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  onClick={() =>
+                    void runDataAction('Exporting…', 'Export complete.', () =>
+                      window.api.data.export()
+                    )
+                  }
+                >
+                  Export data
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() =>
+                    void runDataAction('Backing up…', 'Backup complete.', () =>
+                      window.api.data.backup()
+                    )
+                  }
+                >
+                  Back up database
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() =>
+                    void runDataAction(
+                      'Restoring…',
+                      'Restored. The app is restarting…',
+                      () => window.api.data.restore(),
+                      'Restore a backup? This replaces the current database. A safety copy of the current database is kept first.'
+                    )
+                  }
+                >
+                  Restore backup
+                </Button>
+              </div>
+
+              <div className="mt-3">
+                <Button
+                  type="button"
+                  variant="danger"
+                  onClick={() =>
+                    void runDataAction(
+                      'Resetting…',
+                      'Reset. The app is restarting…',
+                      () => window.api.data.reset(),
+                      'Reset all learning data? This deletes topics, evidence, and prompt edits. The API key, exports, and backups are kept.'
+                    )
+                  }
+                >
+                  Reset learning data
+                </Button>
+              </div>
+
+              <div className="mt-3">
+                <StatusText status={dataStatus} />
+              </div>
+              {dataPath ? (
+                <p className="mt-2 break-all font-mono text-[11px] text-muted">{dataPath}</p>
+              ) : null}
+            </div>
 
             <div className="flex flex-wrap gap-3">
               <Button type="button" onClick={() => void window.api.app.openDataFolder()}>
