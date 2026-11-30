@@ -1,0 +1,455 @@
+import { useEffect, useMemo, useState } from 'react'
+import type {
+  AppInfo,
+  KeyStatus,
+  ModelInfo,
+  Settings as AppSettings,
+  TestResult
+} from '../../shared/types'
+import { DEFAULT_SETTINGS } from '../../shared/types'
+import { PageHeader } from '../components/PageHeader'
+import { Button, Field, inputClass, Section, StatusText, type UiStatus } from '../components/ui'
+
+function DetailRow({
+  label,
+  value,
+  mono
+}: {
+  label: string
+  value?: string
+  mono?: boolean
+}): React.JSX.Element {
+  return (
+    <div className="border-b border-line/70 pb-2 last:border-0">
+      <dt className="text-[11px] uppercase tracking-[0.12em] text-muted">{label}</dt>
+      <dd className={`mt-1 break-all text-ink ${mono ? 'font-mono text-xs' : 'text-sm'}`}>
+        {value || '—'}
+      </dd>
+    </div>
+  )
+}
+
+export default function Settings(): React.JSX.Element {
+  const [settings, setSettings] = useState<AppSettings | null>(null)
+  const [info, setInfo] = useState<AppInfo | null>(null)
+  const [keyStatus, setKeyStatus] = useState<KeyStatus | null>(null)
+  const [models, setModels] = useState<ModelInfo[]>([])
+  const [modelsError, setModelsError] = useState<string | null>(null)
+  const [loadingModels, setLoadingModels] = useState(false)
+  const [keyInput, setKeyInput] = useState('')
+  const [saveStatus, setSaveStatus] = useState<UiStatus>({ kind: 'idle' })
+  const [keyMessage, setKeyMessage] = useState<UiStatus>({ kind: 'idle' })
+  const [testResult, setTestResult] = useState<TestResult | null>(null)
+  const [testing, setTesting] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    if (!window.api) {
+      setLoadError('The preload bridge is unavailable.')
+      return
+    }
+
+    void (async () => {
+      const [loadedSettings, loadedInfo, loadedKey, loadedModels] = await Promise.all([
+        window.api.settings.get(),
+        window.api.app.info(),
+        window.api.key.status(),
+        window.api.provider.models()
+      ])
+      if (cancelled) return
+      setSettings(loadedSettings)
+      setInfo(loadedInfo)
+      setKeyStatus(loadedKey)
+      setModels(loadedModels.models)
+      setModelsError(loadedModels.error ?? null)
+    })().catch((error: unknown) => {
+      if (!cancelled) setLoadError(error instanceof Error ? error.message : String(error))
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const modelOptions = useMemo(() => {
+    if (!settings) return []
+    const options = new Map<string, string>()
+    for (const model of models) options.set(model.id, model.name)
+    if (!options.has(settings.model)) options.set(settings.model, `${settings.model} (current)`)
+    return Array.from(options, ([id, name]) => ({ id, name }))
+  }, [models, settings])
+
+  function update<K extends keyof AppSettings>(key: K, value: AppSettings[K]): void {
+    setSettings((current) => (current ? { ...current, [key]: value } : current))
+  }
+
+  function changeProvider(provider: AppSettings['provider']): void {
+    setSettings((current) => {
+      if (!current) return current
+      if (provider === 'opencode-go') {
+        return {
+          ...current,
+          provider,
+          baseUrl: DEFAULT_SETTINGS.baseUrl,
+          model: DEFAULT_SETTINGS.model
+        }
+      }
+      if (provider === 'mock') {
+        return { ...current, provider, model: 'mock-1' }
+      }
+      return { ...current, provider }
+    })
+  }
+
+  async function refreshModelsFor(current: AppSettings): Promise<void> {
+    setLoadingModels(true)
+    setModelsError(null)
+    try {
+      const result = await window.api.provider.models(current)
+      setModels(result.models)
+      setModelsError(result.error ?? null)
+    } catch (error) {
+      setModelsError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setLoadingModels(false)
+    }
+  }
+
+  async function refreshModels(): Promise<void> {
+    if (settings) await refreshModelsFor(settings)
+  }
+
+  async function save(): Promise<void> {
+    if (!settings) return
+    setSaveStatus({ kind: 'busy', message: 'Saving…' })
+    const result = await window.api.settings.set(settings)
+    if (result.ok && result.settings) {
+      setSettings(result.settings)
+      setTestResult(null)
+      setSaveStatus({ kind: 'ok', message: 'Saved.' })
+      void refreshModelsFor(result.settings)
+    } else {
+      setSaveStatus({ kind: 'error', message: result.error ?? 'Could not save.' })
+    }
+  }
+
+  async function saveKey(): Promise<void> {
+    if (!keyInput.trim()) return
+    setKeyMessage({ kind: 'busy', message: 'Saving key…' })
+    const result = await window.api.key.set(keyInput)
+    if (result.ok) {
+      setKeyInput('')
+      setKeyStatus(await window.api.key.status())
+      setKeyMessage({ kind: 'ok', message: 'Key saved in the OS keychain.' })
+    } else {
+      setKeyMessage({ kind: 'error', message: result.error ?? 'Could not save the key.' })
+    }
+  }
+
+  async function clearKey(): Promise<void> {
+    if (!window.confirm('Remove the saved API key from this computer?')) return
+    const result = await window.api.key.clear()
+    if (result.ok) {
+      setKeyStatus(await window.api.key.status())
+      setTestResult(null)
+      setKeyMessage({ kind: 'ok', message: 'Key removed.' })
+    } else {
+      setKeyMessage({ kind: 'error', message: result.error ?? 'Could not remove the key.' })
+    }
+  }
+
+  async function testConnection(): Promise<void> {
+    if (!settings) return
+    setTesting(true)
+    setTestResult(null)
+    try {
+      setTestResult(await window.api.provider.test(settings))
+    } catch (error) {
+      setTestResult({
+        ok: false,
+        message: error instanceof Error ? error.message : String(error)
+      })
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Settings"
+        title="Settings"
+        description="Provider, learning defaults, and where your data lives."
+      />
+
+      {loadError ? (
+        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          {loadError}
+        </div>
+      ) : null}
+
+      {!settings ? (
+        <p className="text-sm text-muted">Loading…</p>
+      ) : (
+        <div className="space-y-6">
+          <Section
+            title="Model provider"
+            description="Cairn talks to an OpenAI-compatible endpoint. The default is OpenCode Go."
+          >
+            <Field label="Provider">
+              <select
+                value={settings.provider}
+                onChange={(event) => changeProvider(event.target.value as AppSettings['provider'])}
+                className={inputClass}
+              >
+                <option value="opencode-go">OpenCode Go</option>
+                <option value="openai-compatible">OpenAI-compatible endpoint</option>
+                <option value="mock">Mock (no network)</option>
+              </select>
+            </Field>
+
+            {settings.provider !== 'mock' ? (
+              <Field label="Base URL" hint="The OpenAI-compatible root, ending in /v1.">
+                <input
+                  value={settings.baseUrl}
+                  onChange={(event) => update('baseUrl', event.target.value)}
+                  spellCheck={false}
+                  className={`${inputClass} font-mono text-xs`}
+                />
+              </Field>
+            ) : (
+              <p className="rounded-xl border border-line bg-sand/40 p-3 text-sm text-muted">
+                Mock mode returns canned replies. No request leaves this computer.
+              </p>
+            )}
+
+            <Field
+              label="Model"
+              hint="The list comes from the provider's /models endpoint. Refresh after changing the base URL."
+            >
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <select
+                  value={settings.model}
+                  onChange={(event) => update('model', event.target.value)}
+                  className={inputClass}
+                  disabled={settings.provider === 'mock'}
+                >
+                  {modelOptions.map((model) => (
+                    <option key={model.id} value={model.id}>
+                      {model.name}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  type="button"
+                  onClick={() => void refreshModels()}
+                  disabled={loadingModels}
+                  className="shrink-0"
+                >
+                  {loadingModels ? 'Loading…' : 'Refresh'}
+                </Button>
+              </div>
+              {modelsError ? (
+                <p className="mt-2 text-xs leading-relaxed text-amber-700">
+                  Using the fallback list: {modelsError}
+                </p>
+              ) : null}
+            </Field>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="button" variant="primary" onClick={() => void save()}>
+                {saveStatus.kind === 'busy' ? 'Saving…' : 'Save settings'}
+              </Button>
+              <Button type="button" onClick={() => void testConnection()} disabled={testing}>
+                {testing ? 'Testing…' : 'Test connection'}
+              </Button>
+              <StatusText status={saveStatus} />
+            </div>
+
+            {testResult ? (
+              <div
+                className={`rounded-xl border p-4 text-sm ${
+                  testResult.ok
+                    ? 'border-emerald-200 bg-emerald-50/70'
+                    : 'border-red-200 bg-red-50/70'
+                }`}
+              >
+                <p
+                  className={`font-medium ${testResult.ok ? 'text-emerald-800' : 'text-red-800'}`}
+                >
+                  {testResult.ok ? 'Connection works.' : 'Connection failed.'}
+                </p>
+                <p className="mt-1 text-stone-700">{testResult.message}</p>
+                {testResult.ok ? (
+                  <p className="mt-1 text-xs text-stone-500">
+                    {testResult.model} · {testResult.latencyMs} ms
+                    {testResult.reply ? ` · “${testResult.reply}”` : ''}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </Section>
+
+          <Section
+            title="API key"
+            description="Stored with the operating system keychain. It never enters the database and never reaches the interface."
+          >
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  keyStatus?.hasKey ? 'bg-emerald-500' : 'bg-stone-400'
+                }`}
+              />
+              <span>{keyStatus?.hasKey ? 'A key is saved.' : 'No key saved.'}</span>
+              {keyStatus && !keyStatus.encryptionAvailable ? (
+                <span className="text-red-700">OS encryption is unavailable.</span>
+              ) : null}
+            </div>
+
+            <Field
+              label={keyStatus?.hasKey ? 'Replace key' : 'Add key'}
+              hint="Paste the key from the OpenCode console."
+            >
+              <input
+                type="password"
+                value={keyInput}
+                onChange={(event) => setKeyInput(event.target.value)}
+                placeholder="sk-…"
+                autoComplete="off"
+                spellCheck={false}
+                className={`${inputClass} font-mono text-xs`}
+              />
+            </Field>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => void saveKey()}
+                disabled={!keyInput.trim()}
+              >
+                Save key
+              </Button>
+              {keyStatus?.hasKey ? (
+                <Button type="button" variant="danger" onClick={() => void clearKey()}>
+                  Remove key
+                </Button>
+              ) : null}
+              <StatusText status={keyMessage} />
+            </div>
+          </Section>
+
+          <Section
+            title="Learning defaults"
+            description="Used when a new topic starts. Each topic can override these."
+          >
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field label="Explanation style">
+                <select
+                  value={settings.explanationStyle}
+                  onChange={(event) =>
+                    update('explanationStyle', event.target.value as AppSettings['explanationStyle'])
+                  }
+                  className={inputClass}
+                >
+                  <option value="examples-first">Examples first</option>
+                  <option value="theory-first">Theory first</option>
+                </select>
+              </Field>
+
+              <Field label="Correction tone">
+                <select
+                  value={settings.correctionTone}
+                  onChange={(event) =>
+                    update('correctionTone', event.target.value as AppSettings['correctionTone'])
+                  }
+                  className={inputClass}
+                >
+                  <option value="direct">Direct</option>
+                  <option value="gentle">Gentle</option>
+                </select>
+              </Field>
+
+              <Field label="Session length (minutes)">
+                <input
+                  type="number"
+                  min={5}
+                  max={240}
+                  value={settings.defaultSessionMinutes}
+                  onChange={(event) =>
+                    update('defaultSessionMinutes', Number(event.target.value))
+                  }
+                  className={inputClass}
+                />
+              </Field>
+
+              <Field label="Streaming replies">
+                <label className="flex items-center gap-2 text-sm text-stone-700">
+                  <input
+                    type="checkbox"
+                    checked={settings.streaming}
+                    onChange={(event) => update('streaming', event.target.checked)}
+                    className="h-4 w-4 accent-teal-700"
+                  />
+                  Show replies as they are written
+                </label>
+              </Field>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="button" variant="primary" onClick={() => void save()}>
+                {saveStatus.kind === 'busy' ? 'Saving…' : 'Save settings'}
+              </Button>
+              <StatusText status={saveStatus} />
+            </div>
+          </Section>
+
+          <Section
+            title="Data"
+            description="One SQLite database and a folder of editable prompt files. Nothing leaves this computer except model requests."
+          >
+            <dl className="grid gap-3">
+              <DetailRow label="Data folder" value={info?.dataDir} mono />
+              <DetailRow
+                label="Database"
+                value={
+                  info
+                    ? `schema v${info.dbVersion} · ${info.dbTables} tables · ${info.sqliteDriver}`
+                    : undefined
+                }
+              />
+              <DetailRow
+                label="Prompt files"
+                value={info ? `${info.promptCount} files in ${info.promptsDir}` : undefined}
+                mono
+              />
+              <DetailRow
+                label="Built-in node:sqlite"
+                value={info?.nodeSqlite ? 'available' : 'not available'}
+              />
+            </dl>
+
+            <div className="flex flex-wrap gap-3">
+              <Button type="button" onClick={() => void window.api.app.openDataFolder()}>
+                Open data folder
+              </Button>
+            </div>
+          </Section>
+
+          <Section title="About" description="Versions and platform.">
+            <dl className="grid gap-3 sm:grid-cols-2">
+              <DetailRow label="Cairn" value={info?.version} />
+              <DetailRow label="Electron" value={info?.electron} />
+              <DetailRow label="Chromium" value={info?.chrome} />
+              <DetailRow label="Node" value={info?.node} />
+              <DetailRow label="Platform" value={info?.platform} />
+              <DetailRow label="DB file" value={info?.dbPath} mono />
+            </dl>
+          </Section>
+        </div>
+      )}
+    </div>
+  )
+}

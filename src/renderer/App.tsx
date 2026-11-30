@@ -1,0 +1,45 @@
+import { Sidebar } from './components/Sidebar'
+import { useUi, type Route } from './lib/ui'
+import Home from './routes/Home'
+import Intake from './routes/Intake'
+import Knowledge from './routes/Knowledge'
+import Learn from './routes/Learn'
+import Plan from './routes/Plan'
+import Review from './routes/Review'
+import Settings from './routes/Settings'
+
+function renderRoute(route: Route): React.JSX.Element {
+  switch (route) {
+    case 'home':
+      return <Home />
+    case 'intake':
+      return <Intake />
+    case 'plan':
+      return <Plan />
+    case 'learn':
+      return <Learn />
+    case 'review':
+      return <Review />
+    case 'knowledge':
+      return <Knowledge />
+    case 'settings':
+      return <Settings />
+    default:
+      return <Home />
+  }
+}
+
+export default function App(): React.JSX.Element {
+  const route = useUi((state) => state.route)
+
+  return (
+    <div className="flex h-full">
+      <Sidebar />
+      <main className="min-w-0 flex-1 overflow-y-auto">
+        <div key={route} className="rise mx-auto w-full max-w-4xl px-8 py-10 lg:px-12">
+          {renderRoute(route)}
+        </div>
+      </main>
+    </div>
+  )
+}
