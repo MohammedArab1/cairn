@@ -6,7 +6,15 @@ import type {
   TopicBrief
 } from '../../shared/learning'
 
-export type Route = 'home' | 'intake' | 'plan' | 'learn' | 'review' | 'knowledge' | 'settings'
+export type Route =
+  | 'home'
+  | 'intake'
+  | 'plan'
+  | 'learn'
+  | 'review'
+  | 'knowledge'
+  | 'progress'
+  | 'settings'
 
 interface UiState {
   route: Route

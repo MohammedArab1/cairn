@@ -74,6 +74,11 @@ export default function Learn(): React.JSX.Element {
   const [writeback, setWriteback] = useState<WritebackProposal | null>(null)
   const [writebackApplied, setWritebackApplied] = useState(false)
   const [placementOpen, setPlacementOpen] = useState(false)
+  const [rating, setRating] = useState(0)
+  const [ratingNote, setRatingNote] = useState('')
+  const [ratingSaved, setRatingSaved] = useState(false)
+  const [savingRating, setSavingRating] = useState(false)
+  const [ratingError, setRatingError] = useState<string | null>(null)
 
   const bottomRef = useRef<HTMLDivElement>(null)
   const sessionIdRef = useRef<string | null>(null)
@@ -173,6 +178,10 @@ export default function Learn(): React.JSX.Element {
     setAnswer('')
     setStreaming('')
     setMessages([])
+    setRating(0)
+    setRatingNote('')
+    setRatingSaved(false)
+    setRatingError(null)
 
     try {
       const view = await window.api.lessons.open(slug, nextStepId)
@@ -252,6 +261,26 @@ export default function Learn(): React.JSX.Element {
       setError(caught instanceof Error ? caught.message : String(caught))
     } finally {
       setGrading(false)
+    }
+  }
+
+  async function saveRating(): Promise<void> {
+    if (!grade || rating === 0 || savingRating) return
+
+    setSavingRating(true)
+    setRatingError(null)
+
+    try {
+      const result = await window.api.metrics.rate(grade.metricId, rating, ratingNote)
+      if (result.ok) {
+        setRatingSaved(true)
+      } else {
+        setRatingError(result.error)
+      }
+    } catch (caught) {
+      setRatingError(caught instanceof Error ? caught.message : String(caught))
+    } finally {
+      setSavingRating(false)
     }
   }
 
@@ -537,6 +566,59 @@ export default function Learn(): React.JSX.Element {
               {grade.result === 'pass' ? (
                 <div className="mt-4">
                   <p className="text-sm font-medium">Step complete.</p>
+
+                  {!ratingSaved ? (
+                    <div className="mt-3 rounded-xl border border-line bg-white/70 p-3">
+                      <p className="text-xs font-medium text-ink">How was this session?</p>
+                      <p className="mt-0.5 text-[11px] text-muted">
+                        Compared with just asking a chatbot.
+                      </p>
+                      <div className="mt-2 flex gap-1">
+                        {[1, 2, 3, 4, 5].map((value) => (
+                          <button
+                            key={value}
+                            type="button"
+                            data-testid={`rating-${value}`}
+                            aria-label={`${value} out of 5`}
+                            onClick={() => setRating(value)}
+                            className={`flex h-8 w-8 items-center justify-center rounded-lg border text-xs font-medium transition ${
+                              rating === value
+                                ? 'border-accent bg-accent text-white'
+                                : 'border-line bg-white text-stone-600 hover:bg-sand'
+                            }`}
+                          >
+                            {value}
+                          </button>
+                        ))}
+                      </div>
+                      <textarea
+                        data-testid="rating-note"
+                        rows={2}
+                        value={ratingNote}
+                        onChange={(event) => setRatingNote(event.target.value)}
+                        placeholder="Optional: what was better or worse than a plain chat?"
+                        className={`${inputClass} mt-2 resize-y`}
+                      />
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          data-testid="rating-save"
+                          disabled={rating === 0 || savingRating}
+                          onClick={() => void saveRating()}
+                        >
+                          {savingRating ? 'Saving…' : 'Save rating'}
+                        </Button>
+                        {ratingError ? (
+                          <span className="text-xs text-red-700">{ratingError}</span>
+                        ) : null}
+                      </div>
+                    </div>
+                  ) : (
+                    <p data-testid="rating-saved" className="mt-3 text-xs text-emerald-700">
+                      Rating saved.
+                    </p>
+                  )}
+
                   {nextStep ? (
                     <Button
                       type="button"

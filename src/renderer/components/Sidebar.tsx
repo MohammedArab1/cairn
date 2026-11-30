@@ -34,6 +34,15 @@ const items: Array<{ route: Route; label: string; icon: React.JSX.Element }> = [
         <path d="m7 9.1 5.9-2.9M7 10.9l5.9 2.9" />
       </svg>
     )
+  },
+  {
+    route: 'progress',
+    label: 'Progress',
+    icon: (
+      <svg viewBox="0 0 20 20" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <path d="M4 16V9M8.7 16V5M13.3 16v-3M18 16V7" strokeLinecap="round" />
+      </svg>
+    )
   }
 ]
 

@@ -6,6 +6,7 @@ import Intake from './routes/Intake'
 import Knowledge from './routes/Knowledge'
 import Learn from './routes/Learn'
 import Plan from './routes/Plan'
+import Progress from './routes/Progress'
 import Review from './routes/Review'
 import Settings from './routes/Settings'
 
@@ -23,6 +24,8 @@ function renderRoute(route: Route): React.JSX.Element {
       return <Review />
     case 'knowledge':
       return <Knowledge />
+    case 'progress':
+      return <Progress />
     case 'settings':
       return <Settings />
     default:
