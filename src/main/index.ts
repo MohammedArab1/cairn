@@ -457,6 +457,52 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
           return
         }
 
+        const ratedFive = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="rating-5"]')
+            if (!(button instanceof HTMLElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!ratedFive) {
+          fail('the session rating buttons were not found')
+          return
+        }
+
+        const typedRatingNote = await evaluate<boolean>(
+          `(() => {
+            const input = document.querySelector('[data-testid="rating-note"]')
+            if (!(input instanceof HTMLTextAreaElement)) return false
+            const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+            if (!setter) return false
+            setter.call(
+              input,
+              'Better than a plain chat because it tested me instead of just answering.'
+            )
+            input.dispatchEvent(new Event('input', { bubbles: true }))
+            return true
+          })()`
+        )
+        if (!typedRatingNote) {
+          fail('the session rating note was not found')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 150))
+        if (!(await clickButton('Save rating'))) {
+          fail('the session rating save button was not found')
+          return
+        }
+
+        const ratingSaved = await waitFor(
+          `document.querySelector('[data-testid="rating-saved"]') !== null`
+        )
+        if (!ratingSaved) {
+          fail('the session rating did not save')
+          return
+        }
+
         const capability = getDb()
           .prepare('SELECT capability_id FROM steps ORDER BY position ASC LIMIT 1')
           .get() as { capability_id: string }
@@ -944,6 +990,57 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
         )
         if (!lessonReopened) {
           fail('the recommendation did not open the topic')
+          return
+        }
+
+        const progressNavigation = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="nav-progress"]')
+            if (!(button instanceof HTMLElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!progressNavigation) {
+          fail('progress navigation button not found')
+          return
+        }
+
+        const progressReady = await waitFor(
+          `document.querySelector('[data-testid="progress-summary"]') !== null`
+        )
+        if (!progressReady) {
+          fail('the progress screen did not render')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await capture('cairn-smoke-progress.png')
+
+        const progressText = await evaluate<string>(
+          `document.querySelector('[data-testid="progress-summary"]')?.textContent ?? ''`
+        )
+        const ratedCount = getDb()
+          .prepare('SELECT COUNT(*) AS count FROM metrics WHERE rating IS NOT NULL')
+          .get() as { count: number }
+        const latestRating = getDb()
+          .prepare(
+            'SELECT rating, rating_note FROM metrics WHERE rating IS NOT NULL ORDER BY id DESC LIMIT 1'
+          )
+          .get() as { rating: number; rating_note: string | null } | undefined
+
+        console.log(
+          'progress:',
+          JSON.stringify({
+            rated: Number(ratedCount.count),
+            rating: latestRating?.rating ?? null,
+            note: latestRating?.rating_note?.slice(0, 60) ?? null,
+            text: progressText.slice(0, 120)
+          })
+        )
+
+        if (Number(ratedCount.count) < 1 || Number(latestRating?.rating) !== 5) {
+          fail('the session rating did not reach the progress screen')
           return
         }
 
