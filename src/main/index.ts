@@ -698,6 +698,154 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
           return
         }
 
+        const homeNavigation = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="nav-home"]')
+            if (!(button instanceof HTMLElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!homeNavigation) {
+          fail('home navigation button not found')
+          return
+        }
+
+        const homeTopics = await waitFor(
+          `document.querySelectorAll('[data-testid="home-topic"]').length >= 1`
+        )
+        if (!homeTopics) {
+          fail('the home topic list did not render')
+          return
+        }
+
+        const openedTopic = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="home-topic"]')
+            if (!(button instanceof HTMLElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!openedTopic) {
+          fail('could not reopen the topic')
+          return
+        }
+
+        const placementButton = await waitFor(
+          `document.querySelector('[data-testid="placement-start"]') !== null`
+        )
+        if (!placementButton) {
+          fail('placement button did not render')
+          return
+        }
+
+        const startedPlacement = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="placement-start"]')
+            if (!(button instanceof HTMLElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!startedPlacement) {
+          fail('could not start the placement')
+          return
+        }
+
+        for (let question = 0; question < 8; question += 1) {
+          const done = await evaluate<boolean>(
+            `document.querySelector('[data-testid="placement-summary"]') !== null`
+          )
+          if (done) break
+
+          const ready = await waitFor(
+            `(() => {
+              const input = document.querySelector('[data-testid="placement-answer"]')
+              return input instanceof HTMLTextAreaElement && !input.disabled
+            })()`
+          )
+          if (!ready) {
+            fail('the placement answer did not become ready')
+            return
+          }
+
+          const typed = await evaluate<boolean>(
+            `(() => {
+              const input = document.querySelector('[data-testid="placement-answer"]')
+              if (!(input instanceof HTMLTextAreaElement)) return false
+              const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+              if (!setter) return false
+              setter.call(
+                input,
+                'The passage names no one and dates nothing, so every identification is an inference. The strongest evidence is the Syriac legend, but its dating is contested, which is the weakest point.'
+              )
+              input.dispatchEvent(new Event('input', { bubbles: true }))
+              return true
+            })()`
+          )
+          if (!typed) {
+            fail('the placement answer input was not found')
+            return
+          }
+
+          await new Promise((resolve) => setTimeout(resolve, 150))
+          if (!(await clickButton('Submit answer'))) {
+            fail('the placement submit button was not found')
+            return
+          }
+
+          await new Promise((resolve) => setTimeout(resolve, 700))
+        }
+
+        const placementSummary = await waitFor(
+          `document.querySelector('[data-testid="placement-summary"]') !== null`
+        )
+        if (!placementSummary) {
+          fail('the placement did not finish')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await capture('cairn-smoke-placement.png')
+
+        const placementEvidence = getDb()
+          .prepare("SELECT COUNT(*) AS count FROM evidence WHERE kind = 'placement'")
+          .get() as { count: number }
+        const passedSteps = getDb()
+          .prepare("SELECT COUNT(*) AS count FROM steps WHERE status = 'passed'")
+          .get() as { count: number }
+        const summaryText = await evaluate<string>(
+          `document.querySelector('[data-testid="placement-summary"]')?.textContent ?? ''`
+        )
+
+        console.log(
+          'placement:',
+          JSON.stringify({
+            evidence: Number(placementEvidence.count),
+            passedSteps: Number(passedSteps.count),
+            summary: summaryText.slice(0, 100)
+          })
+        )
+
+        if (Number(placementEvidence.count) < 3 || Number(passedSteps.count) < 4) {
+          fail('the placement did not persist its evidence or step changes')
+          return
+        }
+
+        if (!(await clickButton('Back to the lesson'))) {
+          fail('the placement done button was not found')
+          return
+        }
+
+        const workspaceRefreshed = await waitFor(
+          `document.body.innerText.includes('4 of 5 steps passed')`
+        )
+        if (!workspaceRefreshed) {
+          fail('the lesson workspace did not refresh after placement')
+          return
+        }
+
         app.quit()
       } catch (error) {
         fail(error instanceof Error ? error.message : String(error))
