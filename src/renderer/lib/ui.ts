@@ -1,17 +1,80 @@
 import { create } from 'zustand'
+import type {
+  IntakeResult,
+  PlanResult,
+  SavedTopic,
+  TopicBrief
+} from '../../shared/learning'
 
 export type Route = 'home' | 'intake' | 'plan' | 'learn' | 'review' | 'knowledge' | 'settings'
 
 interface UiState {
   route: Route
   topic: string
+  intakeTopic: string
+  intake: IntakeResult | null
+  answers: Record<string, string>
+  destinationId: string
+  sessionMinutes: number
+  plan: PlanResult | null
+  brief: TopicBrief | null
+  savedTopic: SavedTopic | null
+  saveWarnings: string[]
+
   setRoute: (route: Route) => void
   startTopic: (topic: string) => void
+  setIntake: (intake: IntakeResult) => void
+  setAnswer: (questionId: string, answer: string) => void
+  setDestination: (id: string) => void
+  setSessionMinutes: (minutes: number) => void
+  setPlan: (plan: PlanResult | null) => void
+  setBrief: (brief: TopicBrief | null) => void
+  setSaved: (topic: SavedTopic, warnings: string[]) => void
+  resetFlow: () => void
+}
+
+const initialFlow = {
+  topic: '',
+  intakeTopic: '',
+  intake: null,
+  answers: {},
+  destinationId: '',
+  sessionMinutes: 30,
+  plan: null,
+  brief: null,
+  savedTopic: null,
+  saveWarnings: []
 }
 
 export const useUi = create<UiState>((set) => ({
   route: 'home',
-  topic: '',
+  ...initialFlow,
+
   setRoute: (route) => set({ route }),
-  startTopic: (topic) => set({ topic, route: 'intake' })
+
+  startTopic: (topic) => set({ ...initialFlow, topic, intakeTopic: topic, route: 'intake' }),
+
+  setIntake: (intake) =>
+    set({
+      intake,
+      destinationId: intake.destinationOptions[0]?.id ?? '',
+      answers: {}
+    }),
+
+  setAnswer: (questionId, answer) =>
+    set((state) => ({
+      answers: { ...state.answers, [questionId]: answer }
+    })),
+
+  setDestination: (destinationId) => set({ destinationId }),
+
+  setSessionMinutes: (sessionMinutes) => set({ sessionMinutes }),
+
+  setPlan: (plan) => set({ plan }),
+
+  setBrief: (brief) => set({ brief }),
+
+  setSaved: (savedTopic, saveWarnings) => set({ savedTopic, saveWarnings }),
+
+  resetFlow: () => set({ ...initialFlow })
 }))
