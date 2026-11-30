@@ -7,8 +7,6 @@ files:
 extraResources:
   - from: resources/prompts
     to: prompts
-asarUnpack:
-  - '**/node_modules/better-sqlite3/**'
 mac:
   category: public.app-category.education
   target:

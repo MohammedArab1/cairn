@@ -1,11 +1,7 @@
-import Database from 'better-sqlite3'
 import { app } from 'electron'
-import { mkdirSync } from 'fs'
 import { join } from 'path'
-import { migrations } from './migrations'
-import { runMigrations } from './migrate'
-
-export type Db = Database.Database
+import type { Db } from './sqlite'
+import { openDatabaseAt } from './sqlite'
 
 let db: Db | null = null
 let databasePath = ''
@@ -21,17 +17,8 @@ export function getDbPath(): string {
 export function openDatabase(): Db {
   if (db) return db
 
-  const dataDir = getDataDir()
-  mkdirSync(dataDir, { recursive: true })
-
-  databasePath = join(dataDir, 'knowledge.db')
-  db = new Database(databasePath)
-  db.pragma('journal_mode = WAL')
-  db.pragma('foreign_keys = ON')
-  db.pragma('busy_timeout = 5000')
-
-  runMigrations(db, migrations)
-  seedProfile(db)
+  databasePath = join(getDataDir(), 'knowledge.db')
+  db = openDatabaseAt(databasePath)
 
   return db
 }
@@ -49,20 +36,24 @@ export function closeDatabase(): void {
 
 export function dbInfo(): { path: string; version: number; tables: number } {
   const database = getDb()
-  const version = Number(database.pragma('user_version', { simple: true }))
-  const row = database
-    .prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+
+  const versionRow = database.prepare('PRAGMA user_version').get() as
+    | { user_version: number }
+    | undefined
+  const version = Number(versionRow?.user_version ?? 0)
+
+  const tableRow = database
+    .prepare(
+      "SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+    )
     .get() as { count: number }
 
-  return { path: databasePath, version, tables: row.count }
+  return { path: databasePath, version, tables: tableCount(tableRow) }
 }
 
-function seedProfile(database: Db): void {
-  const now = new Date().toISOString()
-  database
-    .prepare(
-      `INSERT OR IGNORE INTO profile (id, preferences, goals, background, updated_at)
-       VALUES (1, '{}', '[]', '[]', ?)`
-    )
-    .run(now)
+function tableCount(row: unknown): number {
+  if (typeof row === 'object' && row !== null && 'count' in row) {
+    return Number((row as { count: number }).count)
+  }
+  return 0
 }

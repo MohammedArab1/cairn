@@ -1,4 +1,4 @@
-import type Database from 'better-sqlite3'
+import type { DatabaseSync } from 'node:sqlite'
 
 export interface Migration {
   version: number
@@ -11,18 +11,26 @@ export interface MigrationResult {
   to: number
 }
 
-export function runMigrations(db: Database.Database, migrations: Migration[]): MigrationResult {
-  const current = Number(db.pragma('user_version', { simple: true }))
+export function runMigrations(db: DatabaseSync, migrations: Migration[]): MigrationResult {
+  const versionRow = db.prepare('PRAGMA user_version').get() as
+    | { user_version: number }
+    | undefined
+  const current = Number(versionRow?.user_version ?? 0)
+
   const pending = migrations
     .filter((migration) => migration.version > current)
     .sort((a, b) => a.version - b.version)
 
   for (const migration of pending) {
-    const apply = db.transaction(() => {
+    db.exec('BEGIN IMMEDIATE')
+    try {
       db.exec(migration.up)
-      db.pragma(`user_version = ${migration.version}`)
-    })
-    apply()
+      db.exec(`PRAGMA user_version = ${migration.version}`)
+      db.exec('COMMIT')
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
   }
 
   const to = pending.length > 0 ? pending[pending.length - 1].version : current

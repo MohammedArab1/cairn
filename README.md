@@ -9,7 +9,7 @@ The app asks a few calibration questions, builds a small plan of testable steps,
 - Electron 45 + electron-vite 6
 - React 19 + TypeScript
 - Tailwind CSS 4
-- SQLite (`better-sqlite3`) in the main process
+- SQLite through Node's built-in `node:sqlite` (no native module)
 - OpenCode Go as the default model provider (OpenAI-compatible)
 
 ## Development

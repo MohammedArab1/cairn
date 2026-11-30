@@ -111,7 +111,7 @@ export function registerIpc(): void {
       dbPath: info.path,
       dbVersion: info.version,
       dbTables: info.tables,
-      sqliteDriver: 'better-sqlite3',
+      sqliteDriver: 'node:sqlite',
       nodeSqlite: nodeSqliteAvailable(),
       promptsDir: promptsTargetDir(),
       promptCount: countPromptFiles()
