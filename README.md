@@ -26,7 +26,11 @@ Useful scripts:
 | `npm run dev` | Start the app with hot reload |
 | `npm run build` | Typecheck and build main, preload, renderer |
 | `npm run smoke` | Build, then run the main-process doctor and exit |
+| `npm run smoke:flow` | Full mock-AI flow in a temporary data folder |
 | `npm run pack:mac` | Build an unsigned `.app` in `dist/` |
+| `npm run dist:mac` | Build an unsigned `.dmg` in `dist/` |
+| `npm run dist:win` | Build a Windows `.exe` on Windows |
+| `npm run make:icon` | Regenerate the app icon (macOS tools) |
 
 ## Data
 

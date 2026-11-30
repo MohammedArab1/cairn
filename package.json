@@ -16,7 +16,10 @@
     "smoke": "npm run build && electron . --doctor",
     "smoke:window": "npm run build && electron . --smoke-window",
     "smoke:flow": "npm run build && electron . --smoke-window --mock-ai",
-    "pack:mac": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dir"
+    "dist:mac": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg",
+    "dist:win": "npm run build && electron-builder --win nsis",
+    "pack:mac": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dir",
+    "make:icon": "bash scripts/make-icons.sh"
   },
   "dependencies": {
     "d3-force": "^3.0.1",

@@ -1,7 +1,9 @@
 appId: app.cairn.desktop
 productName: Cairn
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 directories:
   output: dist
+  buildResources: build
 files:
   - out/**
 extraResources:
@@ -9,8 +11,11 @@ extraResources:
     to: prompts
 mac:
   category: public.app-category.education
+  icon: build/icon.icns
   target:
+    - dmg
     - dir
 win:
+  icon: build/icon.ico
   target:
     - nsis

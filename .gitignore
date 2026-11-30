@@ -7,3 +7,5 @@ PLAN.md
 *.log
 .env
 .env.*
+build/icon.iconset/
+build/icon-256.png
