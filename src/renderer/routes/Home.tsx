@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { TopicSummary } from '../../shared/learning'
+import type { Suggestion, TopicSummary } from '../../shared/learning'
 import { PageHeader } from '../components/PageHeader'
 import { Button, inputClass } from '../components/ui'
 import { useUi } from '../lib/ui'
@@ -25,18 +25,76 @@ function Stat({
 export default function Home(): React.JSX.Element {
   const [topic, setTopic] = useState('')
   const [topics, setTopics] = useState<TopicSummary[]>([])
+  const [capabilities, setCapabilities] = useState(0)
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([])
+  const [suggestionSource, setSuggestionSource] = useState<'model' | 'frontier'>('frontier')
+  const [loadingSuggestions, setLoadingSuggestions] = useState(true)
+  const [refreshingSuggestions, setRefreshingSuggestions] = useState(false)
+
   const startTopic = useUi((state) => state.startTopic)
   const openTopic = useUi((state) => state.openTopic)
   const dueCount = useUi((state) => state.dueCount)
   const setRoute = useUi((state) => state.setRoute)
 
   useEffect(() => {
-    if (!window.api) return
-    void window.api.topics
-      .list()
-      .then(setTopics)
-      .catch(() => undefined)
+    if (!window.api) {
+      setLoadingSuggestions(false)
+      return
+    }
+
+    let cancelled = false
+
+    void (async () => {
+      try {
+        const [topicList, nodeCount] = await Promise.all([
+          window.api.topics.list(),
+          window.api.knowledge.count()
+        ])
+        if (cancelled) return
+
+        setTopics(topicList)
+        setCapabilities(nodeCount)
+
+        const recommendation = await window.api.recommend.get()
+        if (!cancelled && recommendation.ok) {
+          setSuggestions(recommendation.suggestions)
+          setSuggestionSource(recommendation.source)
+        }
+      } catch {
+        // The page still works without suggestions.
+      } finally {
+        if (!cancelled) setLoadingSuggestions(false)
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
   }, [])
+
+  async function refreshSuggestions(): Promise<void> {
+    if (!window.api || refreshingSuggestions) return
+    setRefreshingSuggestions(true)
+    try {
+      const result = await window.api.recommend.get(true)
+      if (result.ok) {
+        setSuggestions(result.suggestions)
+        setSuggestionSource(result.source)
+      }
+    } catch {
+      // Keep the existing strip if refresh fails.
+    } finally {
+      setRefreshingSuggestions(false)
+    }
+  }
+
+  function openSuggestion(suggestion: Suggestion): void {
+    if (topics.some((item) => item.slug === suggestion.topicSlug)) {
+      openTopic(suggestion.topicSlug)
+    } else {
+      startTopic(suggestion.topic)
+    }
+  }
 
   return (
     <div>
@@ -79,9 +137,97 @@ export default function Home(): React.JSX.Element {
             note={dueCount > 0 ? 'Ready to review' : 'Nothing scheduled yet'}
           />
         </button>
-        <Stat label="Capabilities" value="0" note="The graph fills as you learn" />
-        <Stat label="Suggestions" value="—" note="Arrives after the first topic" />
+        <Stat
+          label="Capabilities"
+          value={loadingSuggestions ? '—' : String(capabilities)}
+          note="The graph fills as you learn"
+        />
+        <Stat
+          label="Suggestions"
+          value={loadingSuggestions ? '—' : String(suggestions.length)}
+          note={suggestions.length > 0 ? 'Ready on the strip below' : 'Finish a lesson to open the frontier'}
+        />
       </div>
+
+      <section className="mt-10">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+              Suggested next
+            </p>
+            <h2 className="mt-1 font-serif text-xl text-ink">Where to go from here</h2>
+          </div>
+          <div className="flex items-center gap-3">
+            {suggestions.length > 0 ? (
+              <span className="text-[11px] text-muted">
+                {suggestionSource === 'model' ? 'Tailored to your graph' : 'From your graph'}
+              </span>
+            ) : null}
+            <Button
+              type="button"
+              data-testid="suggestions-refresh"
+              disabled={loadingSuggestions || refreshingSuggestions}
+              onClick={() => void refreshSuggestions()}
+            >
+              {refreshingSuggestions ? 'Refreshing…' : 'Refresh'}
+            </Button>
+          </div>
+        </div>
+
+        {loadingSuggestions ? (
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            {[0, 1, 2].map((item) => (
+              <div key={item} className="rounded-2xl border border-line bg-white/60 p-5">
+                <div className="h-2 w-16 animate-pulse rounded bg-sand" />
+                <div className="mt-3 h-4 w-3/4 animate-pulse rounded bg-sand" />
+                <div className="mt-2 h-3 w-full animate-pulse rounded bg-sand" />
+                <div className="mt-2 h-3 w-2/3 animate-pulse rounded bg-sand" />
+              </div>
+            ))}
+          </div>
+        ) : suggestions.length === 0 ? (
+          <div className="mt-4 rounded-2xl border border-dashed border-line bg-white/40 p-8 text-center">
+            <p className="font-serif text-lg text-ink">No suggestions yet</p>
+            <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-muted">
+              Finish a lesson so the frontier opens, then come back. Cairn will suggest the next
+              reachable capability instead of starting from zero.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            {suggestions.map((suggestion) => {
+              const existing = topics.some((item) => item.slug === suggestion.topicSlug)
+              return (
+                <button
+                  key={`${suggestion.topicSlug}-${suggestion.nodeIds.join('-')}`}
+                  type="button"
+                  data-testid="suggestion-card"
+                  onClick={() => openSuggestion(suggestion)}
+                  className="group flex h-full flex-col rounded-2xl border border-line bg-white/60 p-5 text-left transition hover:-translate-y-0.5 hover:border-stone-300 hover:bg-white"
+                >
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+                    {suggestion.topic}
+                  </p>
+                  <p className="mt-1 font-serif text-lg leading-snug text-ink">
+                    {suggestion.nodeLabels[0] ?? suggestion.topic}
+                  </p>
+                  {suggestion.nodeLabels.length > 1 ? (
+                    <p className="mt-0.5 text-[11px] text-muted">
+                      +{suggestion.nodeLabels.length - 1} more
+                    </p>
+                  ) : null}
+                  <p className="mt-2 flex-1 text-sm leading-relaxed text-stone-600">
+                    {suggestion.reason}
+                  </p>
+                  <p className="mt-3 text-xs text-muted">
+                    {suggestion.estimatedMinutes} min · {existing ? 'Open topic' : 'Start learning'} →
+                  </p>
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </section>
 
       {topics.length > 0 ? (
         <section className="mt-10">
@@ -126,9 +272,9 @@ export default function Home(): React.JSX.Element {
       <div className="mt-10 rounded-2xl border border-line bg-white/50 p-6">
         <h2 className="font-serif text-xl text-ink">How it works</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-          Name a topic, answer three questions, and Cairn builds a short plan of testable steps. Each
-          step ends with a test; passing it records evidence and schedules a review. The knowledge
-          graph arrives in Phase 5.
+          Name a topic, answer three questions, and Cairn builds a short plan of testable steps.
+          Each step ends with a test; passing it records evidence and schedules a review. The
+          knowledge page shows the resulting graph, and you can correct it by hand.
         </p>
       </div>
     </div>
