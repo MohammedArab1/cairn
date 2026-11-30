@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { mockIntake, mockPlan } from '../src/main/ai/fixtures'
 import { extractJson } from '../src/main/ai/json'
 import {
+  applyWritebackSchema,
+  gradeResultSchema,
   intakeResultSchema,
   planRequestSchema,
   planResultSchema,
-  savePlanSchema
+  savePlanSchema,
+  writebackResultSchema
 } from '../src/main/ai/schemas'
 import type { PlanRequest, TopicBrief } from '../src/shared/learning'
 
@@ -90,5 +93,54 @@ describe('AI schemas', () => {
   it('accepts a save payload with a brief', () => {
     const parsed = savePlanSchema.safeParse({ brief, steps: plan.steps })
     expect(parsed.success).toBe(true)
+  })
+
+  it('accepts a valid grade result', () => {
+    const parsed = gradeResultSchema.safeParse({
+      result: 'pass',
+      feedback: 'Clear and specific',
+      missedPoints: [],
+      evidenceNote: 'Answered all rubric points'
+    })
+    expect(parsed.success).toBe(true)
+  })
+
+  it('rejects an invalid grade result', () => {
+    const parsed = gradeResultSchema.safeParse({
+      result: 'excellent',
+      feedback: 'Great',
+      missedPoints: [],
+      evidenceNote: 'Nope'
+    })
+    expect(parsed.success).toBe(false)
+  })
+
+  it('accepts a writeback proposal and its apply payload', () => {
+    const proposal = {
+      evidence: [
+        { nodeId: 'test.node', kind: 'lesson', result: 'pass', note: 'Demonstrated' }
+      ],
+      profileUpdates: [
+        {
+          field: 'preferences.correctionTone',
+          value: 'gentle',
+          reason: 'Asked for gentler feedback'
+        }
+      ],
+      suggestedNodes: [
+        {
+          id: 'test.next',
+          label: 'Can do the next thing',
+          prereqs: ['test.node'],
+          related: []
+        }
+      ],
+      planAdjustments: [{ stepId: 's1', action: 'skip', reason: 'Already known' }]
+    }
+
+    expect(writebackResultSchema.safeParse(proposal).success).toBe(true)
+    expect(
+      applyWritebackSchema.safeParse({ topicSlug: 'test', proposal }).success
+    ).toBe(true)
   })
 })
