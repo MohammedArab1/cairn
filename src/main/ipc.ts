@@ -390,9 +390,13 @@ export function registerIpc(): void {
 
   ipcMain.handle(
     IPC.placementStart,
-    (_event, input: unknown): PlacementStartResult => {
-      const topicSlug = z.string().trim().min(1).max(120).parse(input)
-      return startPlacement(getDb(), topicSlug)
+    async (_event, input: unknown): Promise<PlacementStartResult> => {
+      try {
+        const topicSlug = z.string().trim().min(1).max(120).parse(input)
+        return await startPlacement(getDb(), getSettings(), topicSlug)
+      } catch (error) {
+        return { ok: false, error: toAiError(error).message }
+      }
     }
   )
 

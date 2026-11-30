@@ -3,6 +3,7 @@ import { mockIntake, mockPlan } from '../src/main/ai/fixtures'
 import { extractJson } from '../src/main/ai/json'
 import {
   applyWritebackSchema,
+  diagnoseResultSchema,
   gradeResultSchema,
   intakeResultSchema,
   planRequestSchema,
@@ -113,6 +114,40 @@ describe('AI schemas', () => {
       evidenceNote: 'Nope'
     })
     expect(parsed.success).toBe(false)
+  })
+
+  it('accepts a model-chosen diagnosis question', () => {
+    const parsed = diagnoseResultSchema.safeParse({
+      done: false,
+      targetNodeId: 'test.node',
+      question: 'Explain the idea without notes.',
+      rubric: ['Core idea', 'One example']
+    })
+    expect(parsed.success).toBe(true)
+  })
+
+  it('rejects a diagnosis without a question or rubric', () => {
+    expect(
+      diagnoseResultSchema.safeParse({
+        done: false,
+        targetNodeId: 'test.node',
+        question: '',
+        rubric: ['Core idea']
+      }).success
+    ).toBe(false)
+
+    expect(
+      diagnoseResultSchema.safeParse({
+        done: false,
+        targetNodeId: 'test.node',
+        question: 'Explain the idea.',
+        rubric: []
+      }).success
+    ).toBe(false)
+  })
+
+  it('allows a finished diagnosis with empty fields', () => {
+    expect(diagnoseResultSchema.safeParse({ done: true }).success).toBe(true)
   })
 
   it('accepts a writeback proposal and its apply payload', () => {

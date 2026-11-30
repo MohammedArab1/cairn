@@ -6,7 +6,7 @@ import { extractJson } from './json'
 import type { ChatMessage, Provider } from './provider'
 import { formatIssues } from './schemas'
 
-export type ActionName = 'intake' | 'plan' | 'grade' | 'writeback'
+export type ActionName = 'intake' | 'plan' | 'grade' | 'writeback' | 'diagnose'
 
 type Validation<T> = { ok: true; data: T } | { ok: false; error: string }
 

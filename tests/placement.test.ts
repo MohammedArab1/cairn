@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyLadderResult, createLadder } from '../src/shared/placement'
+import { applyLadderResultAt, createLadder, fallbackIndex } from '../src/shared/placement'
 import { addNodes, getNode, listEvidence } from '../src/main/store/nodes'
 import { applyPlacementEvidence, placementCandidates } from '../src/main/store/placement'
 import type { Db } from '../src/main/store/sqlite'
@@ -47,9 +47,9 @@ function setup(db: Db): void {
 }
 
 describe('placement ladder', () => {
-  it('starts at the middle', () => {
+  it('starts at the middle of the range', () => {
     const ladder = createLadder(5)
-    expect(ladder.current).toBe(2)
+    expect(fallbackIndex(ladder)).toBe(2)
     expect(ladder.done).toBe(false)
     expect(ladder.maxQuestions).toBe(8)
   })
@@ -57,15 +57,18 @@ describe('placement ladder', () => {
   it('moves up on a pass and finishes above the top', () => {
     let ladder = createLadder(5)
 
-    ladder = applyLadderResult(ladder, 'pass')
-    expect(ladder.current).toBe(3)
+    ladder = applyLadderResultAt(ladder, 2, 'pass')
+    expect(ladder.low).toBe(3)
+    expect(ladder.high).toBe(4)
+    expect(fallbackIndex(ladder)).toBe(3)
 
-    ladder = applyLadderResult(ladder, 'pass')
-    expect(ladder.current).toBe(4)
+    ladder = applyLadderResultAt(ladder, 3, 'pass')
+    expect(ladder.low).toBe(4)
+    expect(ladder.high).toBe(4)
+    expect(fallbackIndex(ladder)).toBe(4)
 
-    ladder = applyLadderResult(ladder, 'pass')
+    ladder = applyLadderResultAt(ladder, 4, 'pass')
     expect(ladder.done).toBe(true)
-    expect(ladder.current).toBeNull()
     expect(ladder.asked).toEqual([2, 3, 4])
     expect(ladder.results.map((entry) => entry.result)).toEqual(['pass', 'pass', 'pass'])
   })
@@ -73,13 +76,16 @@ describe('placement ladder', () => {
   it('moves down on a fail and stops when the range collapses', () => {
     let ladder = createLadder(5)
 
-    ladder = applyLadderResult(ladder, 'fail')
-    expect(ladder.current).toBe(0)
+    ladder = applyLadderResultAt(ladder, 2, 'fail')
+    expect(ladder.high).toBe(1)
+    expect(fallbackIndex(ladder)).toBe(0)
 
-    ladder = applyLadderResult(ladder, 'pass')
-    expect(ladder.current).toBe(1)
+    ladder = applyLadderResultAt(ladder, 0, 'pass')
+    expect(ladder.low).toBe(1)
+    expect(ladder.high).toBe(1)
+    expect(fallbackIndex(ladder)).toBe(1)
 
-    ladder = applyLadderResult(ladder, 'fail')
+    ladder = applyLadderResultAt(ladder, 1, 'fail')
     expect(ladder.done).toBe(true)
     expect(ladder.asked).toEqual([2, 0, 1])
     expect(ladder.low).toBe(1)
@@ -89,14 +95,27 @@ describe('placement ladder', () => {
   it('never asks more than the maximum', () => {
     let ladder = createLadder(50, 8)
     for (let index = 0; index < 8 && !ladder.done; index += 1) {
-      ladder = applyLadderResult(ladder, 'pass')
+      const question = fallbackIndex(ladder)
+      expect(question).not.toBeNull()
+      ladder = applyLadderResultAt(ladder, question as number, 'pass')
     }
     expect(ladder.asked.length).toBeLessThanOrEqual(8)
     expect(ladder.done).toBe(true)
   })
 
+  it('ignores out-of-range and repeated indices', () => {
+    const ladder = createLadder(5)
+    expect(applyLadderResultAt(ladder, -1, 'pass')).toBe(ladder)
+    expect(applyLadderResultAt(ladder, 5, 'pass')).toBe(ladder)
+
+    const asked = applyLadderResultAt(ladder, 2, 'pass')
+    expect(applyLadderResultAt(asked, 2, 'pass')).toBe(asked)
+  })
+
   it('handles an empty candidate set', () => {
-    expect(createLadder(0).done).toBe(true)
+    const ladder = createLadder(0)
+    expect(ladder.done).toBe(true)
+    expect(fallbackIndex(ladder)).toBeNull()
   })
 })
 

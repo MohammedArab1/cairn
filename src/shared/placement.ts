@@ -4,62 +4,69 @@ export interface LadderState {
   count: number
   low: number
   high: number
-  current: number | null
   asked: number[]
   results: Array<{ index: number; result: PlacementResult }>
   maxQuestions: number
   done: boolean
 }
 
-function advance(state: LadderState): LadderState {
-  if (
-    state.done ||
-    state.low > state.high ||
-    state.asked.length >= state.maxQuestions
-  ) {
-    return { ...state, current: null, done: true }
+export function createLadder(count: number, maxQuestions = 8): LadderState {
+  return {
+    count,
+    low: 0,
+    high: count - 1,
+    asked: [],
+    results: [],
+    maxQuestions,
+    done: count === 0
   }
+}
+
+export function finishLadder(state: LadderState): LadderState {
+  return { ...state, done: true }
+}
+
+export function fallbackIndex(state: LadderState): number | null {
+  if (state.done || state.low > state.high) return null
 
   const mid = Math.floor((state.low + state.high) / 2)
 
   for (let offset = 0; offset <= state.high - state.low; offset += 1) {
     for (const index of [mid + offset, mid - offset]) {
       if (index >= state.low && index <= state.high && !state.asked.includes(index)) {
-        return { ...state, current: index }
+        return index
       }
     }
   }
 
-  return { ...state, current: null, done: true }
+  return null
 }
 
-export function createLadder(count: number, maxQuestions = 8): LadderState {
-  const initial: LadderState = {
-    count,
-    low: 0,
-    high: count - 1,
-    current: null,
-    asked: [],
-    results: [],
-    maxQuestions,
-    done: count === 0
+export function applyLadderResultAt(
+  state: LadderState,
+  index: number,
+  result: PlacementResult
+): LadderState {
+  if (
+    state.done ||
+    index < 0 ||
+    index >= state.count ||
+    state.asked.includes(index)
+  ) {
+    return state
   }
 
-  return initial.done ? initial : advance(initial)
-}
-
-export function applyLadderResult(state: LadderState, result: PlacementResult): LadderState {
-  if (state.done || state.current === null) return state
-
-  const index = state.current
   const next: LadderState = {
     ...state,
     asked: [...state.asked, index],
     results: [...state.results, { index, result }],
     low: result === 'pass' ? index + 1 : state.low,
-    high: result === 'pass' ? state.high : index - 1,
-    current: null
+    high: result === 'pass' ? state.high : index - 1
   }
 
-  return advance(next)
+  if (next.asked.length >= next.maxQuestions || next.low > next.high) {
+    return { ...next, done: true }
+  }
+
+  return next
 }

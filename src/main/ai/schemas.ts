@@ -150,6 +150,38 @@ export const writebackResultSchema = z.object({
     .default([])
 })
 
+export const diagnoseResultSchema = z
+  .object({
+    done: z.boolean().default(false),
+    targetNodeId: identifier.or(z.literal('')).default(''),
+    question: z.string().trim().max(800).default(''),
+    rubric: z.array(z.string().trim().min(1).max(300)).max(8).default([])
+  })
+  .superRefine((value, context) => {
+    if (value.done) return
+    if (!value.targetNodeId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['targetNodeId'],
+        message: 'Pick a target capability.'
+      })
+    }
+    if (value.question.length < 5) {
+      context.addIssue({
+        code: 'custom',
+        path: ['question'],
+        message: 'Write a question of at least five characters.'
+      })
+    }
+    if (value.rubric.length === 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['rubric'],
+        message: 'Provide at least one rubric point.'
+      })
+    }
+  })
+
 export const applyWritebackSchema = z.object({
   topicSlug: z.string().trim().min(1).max(120),
   proposal: writebackResultSchema
