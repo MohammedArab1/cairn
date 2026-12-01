@@ -3,7 +3,7 @@ out/
 dist/
 coverage/
 .DS_Store
-PLAN.md
+/PLAN.md
 *.log
 .env
 .env.*
