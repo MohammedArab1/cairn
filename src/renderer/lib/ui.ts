@@ -1,10 +1,13 @@
 import { create } from 'zustand'
 import type {
+  ImpliedDepth,
   IntakeResult,
   PlanResult,
   SavedTopic,
   TopicBrief
 } from '../../shared/learning'
+
+export const CUSTOM_DESTINATION_ID = 'custom'
 
 export type Route =
   | 'home'
@@ -22,8 +25,12 @@ interface UiState {
   topic: string
   intakeTopic: string
   intake: IntakeResult | null
+  assumption: string
+  assumptionConfirmed: boolean
   answers: Record<string, string>
   destinationId: string
+  customDestination: string
+  customDestinationDepth: ImpliedDepth
   sessionMinutes: number
   plan: PlanResult | null
   brief: TopicBrief | null
@@ -37,8 +44,12 @@ interface UiState {
   startTopic: (topic: string) => void
   openTopic: (slug: string) => void
   setIntake: (intake: IntakeResult) => void
+  setAssumption: (assumption: string) => void
+  setAssumptionConfirmed: (confirmed: boolean) => void
   setAnswer: (questionId: string, answer: string) => void
   setDestination: (id: string) => void
+  setCustomDestination: (label: string) => void
+  setCustomDestinationDepth: (depth: ImpliedDepth) => void
   setSessionMinutes: (minutes: number) => void
   setPlan: (plan: PlanResult | null) => void
   setBrief: (brief: TopicBrief | null) => void
@@ -50,8 +61,12 @@ const initialFlow = {
   topic: '',
   intakeTopic: '',
   intake: null,
+  assumption: '',
+  assumptionConfirmed: false,
   answers: {},
   destinationId: '',
+  customDestination: '',
+  customDestinationDepth: 'working' as ImpliedDepth,
   sessionMinutes: 30,
   plan: null,
   brief: null,
@@ -76,9 +91,17 @@ export const useUi = create<UiState>((set) => ({
   setIntake: (intake) =>
     set({
       intake,
+      assumption: intake.assumptions,
+      assumptionConfirmed: false,
       destinationId: intake.destinationOptions[0]?.id ?? '',
+      customDestination: '',
+      customDestinationDepth: 'working',
       answers: {}
     }),
+
+  setAssumption: (assumption) => set({ assumption, assumptionConfirmed: false }),
+
+  setAssumptionConfirmed: (assumptionConfirmed) => set({ assumptionConfirmed }),
 
   setAnswer: (questionId, answer) =>
     set((state) => ({
@@ -86,6 +109,12 @@ export const useUi = create<UiState>((set) => ({
     })),
 
   setDestination: (destinationId) => set({ destinationId }),
+
+  setCustomDestination: (customDestination) =>
+    set({ customDestination, destinationId: CUSTOM_DESTINATION_ID }),
+
+  setCustomDestinationDepth: (customDestinationDepth) =>
+    set({ customDestinationDepth, destinationId: CUSTOM_DESTINATION_ID }),
 
   setSessionMinutes: (sessionMinutes) => set({ sessionMinutes }),
 

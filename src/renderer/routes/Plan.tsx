@@ -158,11 +158,24 @@ export default function Plan(): React.JSX.Element {
         description={`${brief.destination.label} · ${steps.length} steps · about ${brief.sessionMinutes} minutes`}
       />
 
-      <div className="mb-6 rounded-xl border border-line bg-sand/40 px-4 py-3 text-sm leading-relaxed text-stone-700">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-          Assumption
-        </span>
-        <p className="mt-1">{brief.assumptions}</p>
+      <div
+        data-testid="plan-assumption"
+        className="mb-6 flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line bg-sand/40 px-4 py-3 text-sm leading-relaxed text-stone-700"
+      >
+        <div>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+            Assumption
+          </span>
+          <p className="mt-1">{brief.assumptions}</p>
+        </div>
+        <button
+          type="button"
+          data-testid="edit-assumption"
+          onClick={() => setRoute('intake')}
+          className="text-xs text-stone-500 underline hover:text-ink"
+        >
+          Edit
+        </button>
       </div>
 
       <div className="space-y-4">

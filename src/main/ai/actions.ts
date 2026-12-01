@@ -56,7 +56,7 @@ export async function runPlan(
     `Session minutes: ${input.sessionMinutes}`,
     'Answers:',
     ...input.answers.map((answer) => `- ${answer.question}\n  ${answer.answer}`),
-    `Assumptions: ${input.intake.assumptions}`
+    `Confirmed assumption: ${input.intake.assumptions}`
   ].join('\n')
 
   const context = [learner, request].filter(Boolean).join('\n\n')

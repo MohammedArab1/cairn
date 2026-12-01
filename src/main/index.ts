@@ -240,13 +240,37 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
           return
         }
 
+        const editedIntake = await evaluate<boolean>(
+          `(() => {
+            const assumption = document.querySelector('[data-testid="intake-assumption"]')
+            if (!(assumption instanceof HTMLTextAreaElement)) return false
+            const textareaSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+            if (!textareaSetter) return false
+            textareaSetter.call(
+              assumption,
+              'Assuming the learner wants a working explanation they can teach to someone else.'
+            )
+            assumption.dispatchEvent(new Event('input', { bubbles: true }))
+
+            const destination = document.querySelector('[data-testid="custom-destination"]')
+            if (!(destination instanceof HTMLInputElement)) return false
+            const inputSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+            if (!inputSetter) return false
+            inputSetter.call(destination, 'Explain the argument well enough to teach a short seminar')
+            destination.dispatchEvent(new Event('input', { bubbles: true }))
+            return true
+          })()`
+        )
+        if (!editedIntake) {
+          fail('could not edit the assumption and custom destination')
+          return
+        }
+
         await new Promise((resolve) => setTimeout(resolve, 400))
         await capture('cairn-smoke-intake.png')
 
         const answered = await evaluate<boolean>(
           `(() => {
-            const destination = document.querySelector('[data-testid="destination-option"]')
-            if (destination instanceof HTMLElement) destination.click()
             const questions = document.querySelectorAll('[data-testid="intake-question"]')
             if (questions.length !== 3) return false
             for (const question of questions) {
@@ -258,6 +282,32 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
         )
         if (!answered) {
           fail('could not answer the intake questions')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 200))
+
+        const buildBlocked = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="build-plan"]')
+            return button instanceof HTMLButtonElement && button.disabled
+          })()`
+        )
+        if (!buildBlocked) {
+          fail('build plan was enabled before the assumption was confirmed')
+          return
+        }
+
+        const confirmedAssumption = await evaluate<boolean>(
+          `(() => {
+            const input = document.querySelector('[data-testid="assumption-confirm"]')
+            if (!(input instanceof HTMLInputElement)) return false
+            input.click()
+            return true
+          })()`
+        )
+        if (!confirmedAssumption) {
+          fail('assumption confirmation was not found')
           return
         }
 
@@ -286,17 +336,41 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
         }
 
         await new Promise((resolve) => setTimeout(resolve, 400))
-        const planState = await evaluate<{ steps: number; heading: string }>(
+        const planState = await evaluate<{
+          steps: number
+          heading: string
+          assumption: string
+          body: string
+        }>(
           `({
             steps: document.querySelectorAll('[data-testid="plan-step"]').length,
-            heading: document.querySelector('h1')?.textContent ?? ''
+            heading: document.querySelector('h1')?.textContent ?? '',
+            assumption: document.querySelector('[data-testid="plan-assumption"]')?.textContent ?? '',
+            body: document.body.textContent ?? ''
           })`
         )
-        console.log('plan:', JSON.stringify(planState))
+        console.log(
+          'plan:',
+          JSON.stringify({
+            steps: planState.steps,
+            heading: planState.heading,
+            assumption: planState.assumption.slice(0, 100)
+          })
+        )
         await capture('cairn-smoke-plan.png')
 
         if (planState.steps < 4) {
           fail('plan has too few steps')
+          return
+        }
+
+        if (!planState.assumption.includes('working explanation they can teach')) {
+          fail('the edited assumption did not reach the plan')
+          return
+        }
+
+        if (!planState.body.includes('Explain the argument well enough to teach a short seminar')) {
+          fail('the custom destination did not reach the plan')
           return
         }
 
