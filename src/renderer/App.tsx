@@ -7,6 +7,7 @@ import Intake from './routes/Intake'
 import Knowledge from './routes/Knowledge'
 import Learn from './routes/Learn'
 import Plan from './routes/Plan'
+import Profile from './routes/Profile'
 import Progress from './routes/Progress'
 import Review from './routes/Review'
 import Settings from './routes/Settings'
@@ -15,6 +16,8 @@ function renderRoute(route: Route): React.JSX.Element {
   switch (route) {
     case 'home':
       return <Home />
+    case 'profile':
+      return <Profile />
     case 'ask':
       return <Ask />
     case 'intake':

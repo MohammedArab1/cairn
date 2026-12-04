@@ -25,6 +25,11 @@ import type {
   PlacementStartResult,
   PlacementStopResult,
   PlanResponse,
+  ProfileApplyResult,
+  ProfileCaptureResult,
+  ProfileChatResult,
+  ProfilePrepareVerificationResult,
+  ProfileVerificationGradeResult,
   ProgressOverview,
   QuickAskResult,
   RecommendResult,
@@ -48,12 +53,22 @@ import { toAiError } from './ai/errors'
 import { createProvider } from './ai/factory'
 import { beginLesson, gradeLesson, sendLessonMessage } from './ai/lessons'
 import { answerPlacement, startPlacement, stopPlacement } from './ai/placement'
+import {
+  captureProfile,
+  chatProfile,
+  gradeProfileVerification,
+  prepareProfileVerification
+} from './ai/profile'
 import { askQuick, captureQuickAnswer } from './ai/quick'
 import { getRecommendations } from './ai/recommend'
 import { gradeReview } from './ai/reviews'
 import {
   applyWritebackSchema,
   planRequestSchema,
+  profileApplySchema,
+  profileCaptureInputSchema,
+  profileChatInputSchema,
+  profileVerificationGradeSchema,
   quickAskInputSchema,
   quickCaptureRequestSchema,
   savePlanSchema
@@ -80,6 +95,7 @@ import {
   openLessonSession
 } from './store/lessons'
 import { savePlan } from './store/plans'
+import { applyProfileProposal, profileSnapshot, unverifiedClaims } from './store/profileInterview'
 import { progressOverview, rateMetric } from './store/progress'
 import { countDueReviews, listDueReviews } from './store/reviews'
 import { getSettings, setSettings } from './store/settings'
@@ -486,6 +502,110 @@ export function registerIpc(): void {
     const parsed = quickCaptureRequestSchema.parse(input)
     return captureQuickAnswer(getDb(), getSettings(), parsed)
   })
+
+  ipcMain.handle(IPC.profileGet, (): ReturnType<typeof profileSnapshot> => {
+    return profileSnapshot(getDb())
+  })
+
+  ipcMain.handle(
+    IPC.profileChat,
+    async (event, input: unknown): Promise<ProfileChatResult> => {
+      try {
+        const parsed = profileChatInputSchema.parse(input)
+        const message = await chatProfile(getDb(), getSettings(), parsed, (delta) => {
+          if (!event.sender.isDestroyed()) {
+            event.sender.send(IPC.profileDelta, {
+              requestId: parsed.requestId,
+              delta
+            })
+          }
+        })
+        return { ok: true, message }
+      } catch (error) {
+        return { ok: false, error: toAiError(error) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC.profileCapture,
+    async (_event, input: unknown): Promise<ProfileCaptureResult> => {
+      try {
+        const parsed = profileCaptureInputSchema.parse(input)
+        const proposal = await captureProfile(getDb(), getSettings(), parsed.messages)
+        return { ok: true, proposal }
+      } catch (error) {
+        return { ok: false, error: toAiError(error) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC.profileApply,
+    async (_event, input: unknown): Promise<ProfileApplyResult> => {
+      try {
+        const parsed = profileApplySchema.parse(input)
+        const applied = applyProfileProposal(getDb(), parsed.proposal)
+
+        let verification: Awaited<ReturnType<typeof prepareProfileVerification>> = []
+        let warning: string | null = null
+
+        try {
+          verification = await prepareProfileVerification(
+            getSettings(),
+            applied.claims
+          )
+        } catch (error) {
+          warning = error instanceof Error ? error.message : String(error)
+        }
+
+        return {
+          ok: true,
+          profile: applied.profile,
+          added: applied.added,
+          merged: applied.merged,
+          verification,
+          warning
+        }
+      } catch (error) {
+        return {
+          ok: false,
+          error: error instanceof Error ? error.message : String(error)
+        }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC.profilePrepareVerification,
+    async (): Promise<ProfilePrepareVerificationResult> => {
+      try {
+        const questions = await prepareProfileVerification(
+          getSettings(),
+          unverifiedClaims(getDb())
+        )
+        return { ok: true, questions }
+      } catch (error) {
+        return {
+          ok: false,
+          error: error instanceof Error ? error.message : String(error)
+        }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC.profileGradeVerification,
+    async (_event, input: unknown): Promise<ProfileVerificationGradeResult> => {
+      try {
+        const parsed = profileVerificationGradeSchema.parse(input)
+        const grade = await gradeProfileVerification(getDb(), getSettings(), parsed)
+        return { ok: true, grade }
+      } catch (error) {
+        return { ok: false, error: toAiError(error) }
+      }
+    }
+  )
 
   ipcMain.handle(IPC.metricsOverview, (): ProgressOverview => progressOverview(getDb()))
 

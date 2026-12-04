@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { IpcRendererEvent } from 'electron'
 import { IPC } from '../shared/ipc'
-import type { LessonDeltaEvent, QuickDeltaEvent } from '../shared/learning'
+import type { LessonDeltaEvent, ProfileDeltaEvent, QuickDeltaEvent } from '../shared/learning'
 import type { Api, Settings } from '../shared/types'
 
 const api: Api = {
@@ -71,6 +71,20 @@ const api: Api = {
         callback(payload)
       ipcRenderer.on(IPC.quickDelta, listener)
       return () => ipcRenderer.removeListener(IPC.quickDelta, listener)
+    }
+  },
+  profile: {
+    get: () => ipcRenderer.invoke(IPC.profileGet),
+    chat: (input) => ipcRenderer.invoke(IPC.profileChat, input),
+    capture: (input) => ipcRenderer.invoke(IPC.profileCapture, input),
+    apply: (input) => ipcRenderer.invoke(IPC.profileApply, input),
+    prepareVerification: () => ipcRenderer.invoke(IPC.profilePrepareVerification),
+    gradeVerification: (input) => ipcRenderer.invoke(IPC.profileGradeVerification, input),
+    onDelta: (callback) => {
+      const listener = (_event: IpcRendererEvent, payload: ProfileDeltaEvent): void =>
+        callback(payload)
+      ipcRenderer.on(IPC.profileDelta, listener)
+      return () => ipcRenderer.removeListener(IPC.profileDelta, listener)
     }
   },
   data: {

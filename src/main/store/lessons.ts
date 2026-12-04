@@ -63,6 +63,7 @@ export function listTopicSummaries(db: Db): TopicSummary[] {
          ) AS active_step_id
        FROM topics t
        LEFT JOIN steps s ON s.topic_slug = t.slug
+       WHERE t.status != 'background'
        GROUP BY t.slug
        ORDER BY t.created_at DESC`
     )

@@ -8,6 +8,8 @@ import {
   intakeResultSchema,
   planRequestSchema,
   planResultSchema,
+  profileProposalSchema,
+  profileVerificationQuestionsSchema,
   quickCaptureRequestSchema,
   quickCaptureSchema,
   recommendResultSchema,
@@ -186,6 +188,57 @@ describe('AI schemas', () => {
     expect(
       quickCaptureRequestSchema.safeParse({ question: '', answer: 'Answer' }).success
     ).toBe(false)
+  })
+
+  it('accepts a profile proposal and rejects duplicate capabilities', () => {
+    const valid = {
+      summary: 'A software engineer',
+      background: ['Software engineer'],
+      goals: ['Get better at systems design'],
+      areas: [
+        {
+          title: 'TypeScript',
+          capabilities: [
+            {
+              label: 'Can explain how narrowing works',
+              claim: 'pass',
+              evidence: 'Uses TypeScript daily',
+              prereqs: []
+            }
+          ]
+        }
+      ]
+    }
+
+    expect(profileProposalSchema.safeParse(valid).success).toBe(true)
+    expect(
+      profileProposalSchema.safeParse({
+        ...valid,
+        areas: [
+          {
+            title: 'TypeScript',
+            capabilities: [
+              valid.areas[0].capabilities[0],
+              valid.areas[0].capabilities[0]
+            ]
+          }
+        ]
+      }).success
+    ).toBe(false)
+  })
+
+  it('accepts verification questions for selected claims', () => {
+    expect(
+      profileVerificationQuestionsSchema.safeParse({
+        questions: [
+          {
+            nodeId: 'typescript.explain-narrowing',
+            prompt: 'Explain how narrowing works in your own words.',
+            rubric: ['Names a concrete case', 'Does not invent a rule']
+          }
+        ]
+      }).success
+    ).toBe(true)
   })
 
   it('accepts recommendation suggestions', () => {

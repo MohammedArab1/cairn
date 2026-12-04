@@ -1,4 +1,4 @@
-import type { IntakeResult, PlanRequest, PlanResult } from '../../shared/learning'
+import type { IntakeResult, PlanRequest, PlanResult, ProfileProposal } from '../../shared/learning'
 import { slugify } from '../../shared/slug'
 
 export function mockIntake(topic: string): IntakeResult {
@@ -143,6 +143,61 @@ export function mockPlan(input: PlanRequest): PlanResult {
             'No major position omitted'
           ]
         }
+      }
+    ]
+  }
+}
+
+export function mockProfileProposal(): ProfileProposal {
+  return {
+    summary:
+      'A software engineer who works mostly in TypeScript and wants to get better at systems design.',
+    background: [
+      'Software engineer',
+      'Works with TypeScript and React',
+      'Has built and shipped web applications'
+    ],
+    goals: ['Get better at systems design', 'Understand the trade-offs between services'],
+    areas: [
+      {
+        title: 'TypeScript',
+        capabilities: [
+          {
+            label: 'Can explain how TypeScript narrows a union type',
+            claim: 'pass',
+            evidence: 'Said they use TypeScript every day',
+            prereqs: []
+          },
+          {
+            label: 'Can configure strict compiler settings',
+            claim: 'partial',
+            evidence: 'Mentioned they still copy most tsconfig settings',
+            prereqs: ['Can explain how TypeScript narrows a union type']
+          },
+          {
+            label: 'Can explain variance in generic types',
+            claim: 'fail',
+            evidence: 'Said generics still confuse them',
+            prereqs: []
+          }
+        ]
+      },
+      {
+        title: 'Systems design',
+        capabilities: [
+          {
+            label: 'Can explain the trade-offs of a queue between services',
+            claim: 'pass',
+            evidence: 'Works on service-to-service architecture',
+            prereqs: []
+          },
+          {
+            label: 'Can design a schema for a multi-tenant application',
+            claim: 'partial',
+            evidence: 'Has not owned the tenancy decisions',
+            prereqs: []
+          }
+        ]
       }
     ]
   }

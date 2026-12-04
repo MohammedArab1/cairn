@@ -1255,6 +1255,326 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
 
         await capture('cairn-smoke-ask.png')
 
+        const profileNavigation = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="nav-profile"]')
+            if (!(button instanceof HTMLElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!profileNavigation) {
+          fail('profile navigation button not found')
+          return
+        }
+
+        const profileReady = await waitFor(
+          `document.querySelector('[data-testid="profile-input"]') !== null`
+        )
+        if (!profileReady) {
+          fail('the profile interview did not render')
+          return
+        }
+
+        const askProfile = async (answer: string, assistantCount: number): Promise<boolean> => {
+          const typedAnswer = await evaluate<boolean>(
+            `(() => {
+              const input = document.querySelector('[data-testid="profile-input"]')
+              if (!(input instanceof HTMLTextAreaElement)) return false
+              const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+              if (!setter) return false
+              setter.call(input, ${JSON.stringify(answer)})
+              input.dispatchEvent(new Event('input', { bubbles: true }))
+              return true
+            })()`
+          )
+          if (!typedAnswer) return false
+
+          await new Promise((resolve) => setTimeout(resolve, 100))
+          const sent = await evaluate<boolean>(
+            `(() => {
+              const button = document.querySelector('[data-testid="profile-send"]')
+              if (!(button instanceof HTMLButtonElement)) return false
+              button.click()
+              return true
+            })()`
+          )
+          if (!sent) return false
+
+          return waitFor(
+            `document.querySelectorAll('[data-testid="profile-assistant"]').length >= ${assistantCount}`
+          )
+        }
+
+        if (
+          !(await askProfile(
+            'I am a software engineer. I work mostly in TypeScript and React on web applications, and I want to get better at systems design.',
+            2
+          ))
+        ) {
+          fail('the profile interview did not answer the first message')
+          return
+        }
+
+        if (
+          !(await askProfile(
+            'I use TypeScript every day. I still copy most tsconfig settings, generics confuse me, and I have not owned multi-tenant schema decisions.',
+            3
+          ))
+        ) {
+          fail('the profile interview did not answer the second message')
+          return
+        }
+
+        const buildMapReady = await waitFor(
+          `(() => {
+            const button = document.querySelector('[data-testid="profile-build"]')
+            return button instanceof HTMLButtonElement && !button.disabled
+          })()`
+        )
+        if (!buildMapReady) {
+          fail('build map never became available')
+          return
+        }
+
+        const builtMap = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="profile-build"]')
+            if (!(button instanceof HTMLButtonElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!builtMap) {
+          fail('could not build the profile map')
+          return
+        }
+
+        const mapPreview = await waitFor(
+          `document.querySelector('[data-testid="profile-apply"]') !== null`
+        )
+        if (!mapPreview) {
+          fail('the profile map preview did not render')
+          return
+        }
+
+        const previewText = await evaluate<string>(`document.body.textContent ?? ''`)
+        if (
+          !previewText.includes('Software engineer') ||
+          !previewText.includes('Can explain how TypeScript narrows a union type')
+        ) {
+          fail('the profile preview is missing interview facts')
+          return
+        }
+
+        await capture('cairn-smoke-profile-preview.png')
+
+        const appliedMap = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="profile-apply"]')
+            if (!(button instanceof HTMLButtonElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!appliedMap) {
+          fail('could not save the profile map')
+          return
+        }
+
+        const verificationReady = await waitFor(
+          `document.querySelector('[data-testid="profile-verify-answer"]') !== null`
+        )
+        if (!verificationReady) {
+          fail('automatic profile verification did not start')
+          return
+        }
+
+        await capture('cairn-smoke-profile-verify.png')
+
+        const answeredVerification = await evaluate<boolean>(
+          `(() => {
+            const input = document.querySelector('[data-testid="profile-verify-answer"]')
+            if (!(input instanceof HTMLTextAreaElement)) return false
+            const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+            if (!setter) return false
+            setter.call(
+              input,
+              'A union type narrows when the compiler can prove which member is present, usually through a typeof check, an equality check, or a discriminant property on the object.'
+            )
+            input.dispatchEvent(new Event('input', { bubbles: true }))
+            return true
+          })()`
+        )
+        if (!answeredVerification) {
+          fail('could not answer a profile verification question')
+          return
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        const submittedVerification = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="profile-verify-submit"]')
+            if (!(button instanceof HTMLButtonElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!submittedVerification) {
+          fail('could not submit the profile verification')
+          return
+        }
+
+        const verificationResult = await waitFor(
+          `document.querySelector('[data-testid="profile-verify-result"]') !== null`
+        )
+        if (!verificationResult) {
+          fail('the profile verification did not return a result')
+          return
+        }
+
+        if (!(await clickButton('Skip remaining'))) {
+          fail('could not skip the remaining profile checks')
+          return
+        }
+
+        const profileDone = await waitFor(
+          `document.querySelector('[data-testid="profile-done"]') !== null`
+        )
+        if (!profileDone) {
+          fail('the profile summary did not render')
+          return
+        }
+
+        const profileRow = getDb()
+          .prepare('SELECT background, goals FROM profile WHERE id = 1')
+          .get() as { background: string; goals: string } | undefined
+        const profileNodes = getDb()
+          .prepare(
+            "SELECT COUNT(*) AS count FROM nodes WHERE topic_slug IN ('typescript', 'systems-design')"
+          )
+          .get() as { count: number }
+        const interviewEvidence = getDb()
+          .prepare("SELECT COUNT(*) AS count FROM evidence WHERE note LIKE 'Background interview:%'")
+          .get() as { count: number }
+        const verificationEvidence = getDb()
+          .prepare(
+            "SELECT COUNT(*) AS count FROM evidence WHERE note LIKE 'Background verification:%'"
+          )
+          .get() as { count: number }
+
+        console.log(
+          'profile:',
+          JSON.stringify({
+            background: profileRow ? JSON.parse(profileRow.background).length : 0,
+            goals: profileRow ? JSON.parse(profileRow.goals).length : 0,
+            nodes: Number(profileNodes.count),
+            claims: Number(interviewEvidence.count),
+            checks: Number(verificationEvidence.count)
+          })
+        )
+
+        if (
+          !profileRow ||
+          JSON.parse(profileRow.background).length < 3 ||
+          JSON.parse(profileRow.goals).length < 2 ||
+          Number(profileNodes.count) < 5 ||
+          Number(interviewEvidence.count) < 5 ||
+          Number(verificationEvidence.count) < 1
+        ) {
+          fail('the profile interview did not persist its map and verification')
+          return
+        }
+
+        const doneText = await evaluate<string>(
+          `document.querySelector('[data-testid="profile-done"]')?.textContent ?? ''`
+        )
+        if (!doneText.includes('Checks:')) {
+          fail('the profile summary did not report the checks')
+          return
+        }
+
+        await capture('cairn-smoke-profile-done.png')
+
+        if (!(await clickButton('Back to profile'))) {
+          fail('could not return to the profile summary')
+          return
+        }
+
+        const checkCard = await waitFor(
+          `document.querySelector('[data-testid="profile-check-claims"]') !== null`
+        )
+        if (!checkCard) {
+          fail('the profile did not offer checks for claims without evidence')
+          return
+        }
+
+        const startedChecks = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="profile-check-claims"]')
+            if (!(button instanceof HTMLButtonElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!startedChecks) {
+          fail('could not start checks for existing claims')
+          return
+        }
+
+        const existingChecksReady = await waitFor(
+          `document.querySelector('[data-testid="profile-verify-answer"]') !== null`
+        )
+        if (!existingChecksReady) {
+          fail('existing claims did not start their automatic checks')
+          return
+        }
+
+        if (!(await clickButton('Skip remaining'))) {
+          fail('could not skip the existing-claim checks')
+          return
+        }
+
+        const existingChecksDone = await waitFor(
+          `document.querySelector('[data-testid="profile-done"]') !== null`
+        )
+        if (!existingChecksDone) {
+          fail('the existing-claim checks did not finish')
+          return
+        }
+
+        const openProfileKnowledge = await evaluate<boolean>(
+          `(() => {
+            const button = document.querySelector('[data-testid="profile-open-knowledge"]')
+            if (!(button instanceof HTMLElement)) return false
+            button.click()
+            return true
+          })()`
+        )
+        if (!openProfileKnowledge) {
+          fail('could not open knowledge from the profile summary')
+          return
+        }
+
+        const profileKnowledgeReady = await waitFor(
+          `document.querySelectorAll('[data-testid="knowledge-row"]').length >= 11`
+        )
+        if (!profileKnowledgeReady) {
+          fail('the profile capabilities did not reach the knowledge list')
+          return
+        }
+
+        const profileKnowledgeText = await evaluate<string>(`document.body.textContent ?? ''`)
+        if (
+          !profileKnowledgeText.includes('TypeScript') ||
+          !profileKnowledgeText.includes('Systems design')
+        ) {
+          fail('the profile areas did not get readable topic titles')
+          return
+        }
+
+        await capture('cairn-smoke-profile-knowledge.png')
+
         if (consoleErrors.length > 0) {
           console.log('console errors:', JSON.stringify(consoleErrors.slice(0, 5)))
           fail('the renderer logged console errors')

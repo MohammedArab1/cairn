@@ -14,6 +14,8 @@ export type ActionName =
   | 'diagnose'
   | 'recommend'
   | 'quick-capture'
+  | 'profile-capture'
+  | 'profile-verify'
 
 type Validation<T> = { ok: true; data: T } | { ok: false; error: string }
 

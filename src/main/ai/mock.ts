@@ -34,9 +34,17 @@ export class MockProvider implements Provider {
     const isLesson = request.messages.some((message) =>
       message.content.includes('Teach this step now')
     )
+    const isProfile = request.messages.some((message) =>
+      message.content.includes('# Background interview')
+    )
+    const turns = request.messages.filter((message) => message.role === 'user').length
     const text = isLesson
       ? mockLessonText()
-      : 'Mock reply. This is a simulated streamed answer for interface testing only.'
+      : isProfile
+        ? turns <= 1
+          ? 'What have you built with that recently, and which parts do you still look up?'
+          : 'What is one thing nearby that you avoid because you have not done it before?'
+        : 'Mock reply. This is a simulated streamed answer for interface testing only.'
 
     const chunks = text.match(/\S+\s*/g) ?? [text]
     for (const chunk of chunks) {

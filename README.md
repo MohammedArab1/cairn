@@ -2,7 +2,7 @@
 
 A private tutor with memory. Desktop app for macOS and Windows.
 
-The app asks a few calibration questions, builds a small plan of testable steps, teaches one step at a time, tests at the end of each step, records the result as evidence, and schedules reviews. Over time it builds a personal knowledge graph used to skip what you already know and suggest what comes next. A Quick Ask screen answers one-off questions without a plan or test, and files the territory into the graph as explored.
+The app asks a few calibration questions, builds a small plan of testable steps, teaches one step at a time, tests at the end of each step, records the result as evidence, and schedules reviews. Over time it builds a personal knowledge graph used to skip what you already know and suggest what comes next. A Profile interview seeds that graph from your background and automatically checks the strongest claims before treating them as evidence. A Quick Ask screen answers one-off questions without a plan or test, and files the territory into the graph as explored.
 
 ## Stack
 

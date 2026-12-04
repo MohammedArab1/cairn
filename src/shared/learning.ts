@@ -410,3 +410,101 @@ export interface QuickDeltaEvent {
   requestId: string
   delta: string
 }
+
+export interface ProfileChatMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface ProfileChatInput {
+  requestId: string
+  messages: ProfileChatMessage[]
+  question: string
+}
+
+export type ProfileChatResult =
+  | { ok: true; message: string }
+  | { ok: false; error: AiError }
+
+export interface ProfileDeltaEvent {
+  requestId: string
+  delta: string
+}
+
+export interface ProfileProposalCapability {
+  label: string
+  claim: 'pass' | 'partial' | 'fail'
+  evidence: string
+  prereqs: string[]
+}
+
+export interface ProfileProposalArea {
+  title: string
+  capabilities: ProfileProposalCapability[]
+}
+
+export interface ProfileProposal {
+  summary: string
+  background: string[]
+  goals: string[]
+  areas: ProfileProposalArea[]
+}
+
+export interface ProfileCaptureInput {
+  messages: ProfileChatMessage[]
+}
+
+export type ProfileCaptureResult =
+  | { ok: true; proposal: ProfileProposal }
+  | { ok: false; error: AiError }
+
+export interface ProfileSnapshot {
+  name: string | null
+  background: string[]
+  goals: string[]
+  capabilityCount: number
+  claimedCount: number
+}
+
+export interface ProfileApplyInput {
+  proposal: ProfileProposal
+}
+
+export interface ProfileVerificationQuestion {
+  nodeId: string
+  label: string
+  prompt: string
+  rubric: string[]
+}
+
+export type ProfilePrepareVerificationResult =
+  | { ok: true; questions: ProfileVerificationQuestion[] }
+  | { ok: false; error: string }
+
+export type ProfileApplyResult =
+  | {
+      ok: true
+      profile: ProfileSnapshot
+      added: number
+      merged: number
+      verification: ProfileVerificationQuestion[]
+      warning: string | null
+    }
+  | { ok: false; error: string }
+
+export interface ProfileVerificationGradeInput {
+  nodeId: string
+  prompt: string
+  rubric: string[]
+  answer: string
+}
+
+export interface ProfileVerificationGrade {
+  result: 'pass' | 'partial' | 'fail'
+  feedback: string
+  missedPoints: string[]
+}
+
+export type ProfileVerificationGradeResult =
+  | { ok: true; grade: ProfileVerificationGrade }
+  | { ok: false; error: AiError }

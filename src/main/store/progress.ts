@@ -7,7 +7,9 @@ import type { Db } from './sqlite'
 import { listTopics } from './topics'
 
 export function progressOverview(db: Db): ProgressOverview {
-  const topics: TopicProgress[] = listTopics(db).map((topic) => {
+  const topics: TopicProgress[] = listTopics(db)
+    .filter((topic) => topic.status !== 'background')
+    .map((topic) => {
     const sessions = db
       .prepare('SELECT COUNT(*) AS count FROM sessions WHERE topic_slug = ?')
       .get(topic.slug) as { count: number }

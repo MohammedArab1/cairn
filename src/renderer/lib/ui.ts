@@ -11,6 +11,7 @@ export const CUSTOM_DESTINATION_ID = 'custom'
 
 export type Route =
   | 'home'
+  | 'profile'
   | 'ask'
   | 'intake'
   | 'plan'

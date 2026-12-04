@@ -17,6 +17,17 @@ import type {
   PlacementStopResult,
   PlanRequest,
   PlanResponse,
+  ProfileApplyInput,
+  ProfileApplyResult,
+  ProfileCaptureInput,
+  ProfileCaptureResult,
+  ProfileChatInput,
+  ProfileChatResult,
+  ProfileDeltaEvent,
+  ProfilePrepareVerificationResult,
+  ProfileSnapshot,
+  ProfileVerificationGradeInput,
+  ProfileVerificationGradeResult,
   ProgressOverview,
   QuickAdded,
   QuickAskInput,
@@ -177,6 +188,17 @@ export interface Api {
     ask(input: QuickAskInput): Promise<QuickAskResult>
     capture(input: QuickCaptureInput): Promise<QuickAdded[]>
     onDelta(callback: (event: QuickDeltaEvent) => void): () => void
+  }
+  profile: {
+    get(): Promise<ProfileSnapshot>
+    chat(input: ProfileChatInput): Promise<ProfileChatResult>
+    capture(input: ProfileCaptureInput): Promise<ProfileCaptureResult>
+    apply(input: ProfileApplyInput): Promise<ProfileApplyResult>
+    prepareVerification(): Promise<ProfilePrepareVerificationResult>
+    gradeVerification(
+      input: ProfileVerificationGradeInput
+    ): Promise<ProfileVerificationGradeResult>
+    onDelta(callback: (event: ProfileDeltaEvent) => void): () => void
   }
   data: {
     export(): Promise<DataActionResult>

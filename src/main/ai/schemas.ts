@@ -1,6 +1,13 @@
 import { z } from 'zod'
 import type { IntakeResult, PlanResult, PlanCapability, TopicBrief } from '../../shared/learning'
 import type { PlanRequest, SavePlanInput } from '../../shared/learning'
+import type {
+  ProfileApplyInput,
+  ProfileCaptureInput,
+  ProfileChatInput,
+  ProfileProposal,
+  ProfileVerificationGradeInput
+} from '../../shared/learning'
 
 const identifier = z
   .string()
@@ -216,6 +223,123 @@ export const quickCaptureSchema = z.object({
     .max(3)
     .default([])
 })
+
+const profileCapabilitySchema = z.object({
+  label: z.string().trim().min(3).max(220),
+  claim: z.enum(['pass', 'partial', 'fail']),
+  evidence: z.string().trim().min(3).max(300),
+  prereqs: z.array(z.string().trim().min(1).max(220)).max(6).default([])
+})
+
+const profileAreaSchema = z.object({
+  title: z.string().trim().min(2).max(120),
+  capabilities: z.array(profileCapabilitySchema).min(1).max(5)
+})
+
+export const profileProposalSchema: z.ZodType<ProfileProposal> = z
+  .object({
+    summary: z.string().trim().max(300).default(''),
+    background: z.array(z.string().trim().min(2).max(200)).max(8).default([]),
+    goals: z.array(z.string().trim().min(3).max(200)).max(5).default([]),
+    areas: z.array(profileAreaSchema).max(4).default([])
+  })
+  .superRefine((value, context) => {
+    const total = value.areas.reduce((sum, area) => sum + area.capabilities.length, 0)
+    if (total > 20) {
+      context.addIssue({
+        code: 'custom',
+        path: ['areas'],
+        message: 'Keep the map to 20 capabilities or fewer.'
+      })
+    }
+
+    const seenAreas = new Set<string>()
+    for (const [areaIndex, area] of value.areas.entries()) {
+      const areaKey = area.title.trim().toLowerCase()
+      if (seenAreas.has(areaKey)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['areas', areaIndex, 'title'],
+          message: `Duplicate area: ${area.title}`
+        })
+      }
+      seenAreas.add(areaKey)
+
+      const seenLabels = new Set<string>()
+      for (const [capIndex, capability] of area.capabilities.entries()) {
+        const labelKey = capability.label.trim().toLowerCase()
+        if (seenLabels.has(labelKey)) {
+          context.addIssue({
+            code: 'custom',
+            path: ['areas', areaIndex, 'capabilities', capIndex, 'label'],
+            message: `Duplicate capability: ${capability.label}`
+          })
+        }
+        seenLabels.add(labelKey)
+      }
+    }
+  })
+
+export const profileChatInputSchema: z.ZodType<ProfileChatInput> = z.object({
+  requestId: z.string().min(1).max(120),
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'assistant']),
+        content: z.string().max(8000)
+      })
+    )
+    .max(40)
+    .default([]),
+  question: z.string().trim().min(1).max(4000)
+})
+
+export const profileCaptureInputSchema: z.ZodType<ProfileCaptureInput> = z
+  .object({
+    messages: z
+      .array(
+        z.object({
+          role: z.enum(['user', 'assistant']),
+          content: z.string().max(8000)
+        })
+      )
+      .min(1)
+      .max(40)
+  })
+  .superRefine((value, context) => {
+    if (!value.messages.some((message) => message.role === 'user')) {
+      context.addIssue({
+        code: 'custom',
+        path: ['messages'],
+        message: 'The interview needs at least one learner answer.'
+      })
+    }
+  })
+
+export const profileApplySchema: z.ZodType<ProfileApplyInput> = z.object({
+  proposal: profileProposalSchema
+})
+
+export const profileVerificationQuestionsSchema = z.object({
+  questions: z
+    .array(
+      z.object({
+        nodeId: z.string().trim().min(1).max(200),
+        prompt: z.string().trim().min(5).max(500),
+        rubric: z.array(z.string().trim().min(1).max(200)).min(1).max(5)
+      })
+    )
+    .max(5)
+    .default([])
+})
+
+export const profileVerificationGradeSchema: z.ZodType<ProfileVerificationGradeInput> =
+  z.object({
+    nodeId: z.string().trim().min(1).max(200),
+    prompt: z.string().trim().min(5).max(500),
+    rubric: z.array(z.string().trim().min(1).max(200)).min(1).max(5),
+    answer: z.string().trim().min(1).max(6000)
+  })
 
 export const recommendSuggestionSchema = z.object({
   topic: z.string().trim().min(2).max(120),
