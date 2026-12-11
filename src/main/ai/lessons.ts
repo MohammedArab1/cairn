@@ -1,11 +1,14 @@
 import type {
   GradePayload,
   LessonMessage,
+  SearchSource,
   WritebackProposal
 } from '../../shared/learning'
 import type { Settings } from '../../shared/types'
 import { readPromptFile } from '../prompts'
+import { searchForAction, sourcesBlockFor } from '../search'
 import { buildLearnerContext } from '../store/context'
+import { getGoal, getGoalArea } from '../store/goals'
 import { recordLessonGrade } from '../store/lessons'
 import type { Db } from '../store/sqlite'
 import { getSession, listMessages, appendMessage } from '../store/sessions'
@@ -31,6 +34,7 @@ export interface LessonSendOutcome {
 export interface LessonGradeOutcome {
   grade: GradePayload
   writeback: WritebackProposal | null
+  writebackSources: SearchSource[]
 }
 
 function toLessonMessage(message: Message): LessonMessage {
@@ -38,6 +42,7 @@ function toLessonMessage(message: Message): LessonMessage {
     id: message.id,
     role: message.role,
     content: message.content,
+    sources: message.sources,
     createdAt: message.createdAt
   }
 }
@@ -59,6 +64,7 @@ function buildTeachMessages(
   db: Db,
   context: LessonContext,
   transcript: Message[],
+  sources: SearchSource[],
   instruction?: string
 ): ChatMessage[] {
   const learner = buildLearnerContext(db, { topicSlug: context.topic.slug }).text
@@ -70,12 +76,15 @@ function buildTeachMessages(
     'Rubric:',
     ...context.step.test.rubric.map((point) => `- ${point}`)
   ].join('\n')
+  const sourceBlock = sourcesBlockFor(sources)
 
   const messages: ChatMessage[] = [
     { role: 'system', content: readPromptFile('system') },
     {
       role: 'user',
-      content: `${readPromptFile('teach')}\n\n${learner}\n\n${stepBlock}`
+      content: [readPromptFile('teach'), learner, stepBlock, sourceBlock]
+        .filter(Boolean)
+        .join('\n\n')
     }
   ]
 
@@ -96,6 +105,7 @@ async function streamReply(
   settings: Settings,
   context: LessonContext,
   messages: ChatMessage[],
+  sources: SearchSource[],
   onDelta: (delta: string) => void
 ): Promise<Message> {
   const provider = await createProvider(settings, {
@@ -138,7 +148,8 @@ async function streamReply(
   const assistant = appendMessage(db, {
     sessionId: context.session.id,
     role: 'assistant',
-    content
+    content,
+    sources
   })
 
   if (context.step.status === 'pending') {
@@ -156,15 +167,41 @@ export async function beginLesson(
 ): Promise<LessonMessage> {
   const effective = resolveEffectiveSettings(settings)
   const context = loadContext(db, sessionId)
+  const area = context.topic.areaId ? getGoalArea(db, context.topic.areaId) : null
+  const goal = area ? getGoal(db, area.goalId) : null
+  const bundle = await searchForAction(db, settings, 'teach', {
+    goal: goal ? [goal.title, goal.description].filter(Boolean).join(' ') : undefined,
+    topic: context.topic.title,
+    area: area?.title,
+    step: context.step.title,
+    discussion: [context.step.test.prompt, ...context.step.test.rubric].join(' ')
+  })
   const messages = buildTeachMessages(
     db,
     context,
     [],
+    bundle.sources,
     'Teach this step now. Begin with the first idea, then one concrete example. Do not ask a question first.'
   )
 
-  const message = await streamReply(db, effective, context, messages, onDelta)
+  const message = await streamReply(
+    db,
+    effective,
+    context,
+    messages,
+    bundle.sources,
+    onDelta
+  )
   return toLessonMessage(message)
+}
+
+function isQuestion(text: string): boolean {
+  return (
+    text.includes('?') ||
+    /^(what|why|how|when|where|who|which|can|could|should|would|is|are|do|does|did|explain|tell me)\b/i.test(
+      text.trim()
+    )
+  )
 }
 
 export async function sendLessonMessage(
@@ -179,6 +216,26 @@ export async function sendLessonMessage(
   const trimmed = content.trim()
   if (!trimmed) throw new Error('The message is empty.')
 
+  const area = context.topic.areaId ? getGoalArea(db, context.topic.areaId) : null
+  const goal = area ? getGoal(db, area.goalId) : null
+  const previous = listMessages(db, sessionId, 20)
+  const lastSources =
+    [...previous].reverse().find((message) => message.role === 'assistant')?.sources ?? []
+
+  const sources =
+    isQuestion(trimmed) || lastSources.length === 0
+      ? (
+          await searchForAction(db, settings, 'teach', {
+            goal: goal ? [goal.title, goal.description].filter(Boolean).join(' ') : undefined,
+            topic: context.topic.title,
+            area: area?.title,
+            step: context.step.title,
+            question: trimmed,
+            discussion: [context.step.test.prompt, ...context.step.test.rubric].join(' ')
+          })
+        ).sources
+      : lastSources
+
   const userMessage = appendMessage(db, {
     sessionId,
     role: 'user',
@@ -186,8 +243,15 @@ export async function sendLessonMessage(
   })
 
   const transcript = listMessages(db, sessionId, 20)
-  const messages = buildTeachMessages(db, context, transcript)
-  const assistant = await streamReply(db, effective, context, messages, onDelta)
+  const messages = buildTeachMessages(db, context, transcript, sources)
+  const assistant = await streamReply(
+    db,
+    effective,
+    context,
+    messages,
+    sources,
+    onDelta
+  )
 
   return {
     userMessage: toLessonMessage(userMessage),
@@ -201,7 +265,11 @@ async function proposeWriteback(
   context: LessonContext,
   feedback: string,
   sessionId: string
-): Promise<WritebackProposal> {
+): Promise<{ proposal: WritebackProposal; sources: SearchSource[] }> {
+  const bundle = await searchForAction(db, settings, 'writeback', {
+    topic: context.topic.title,
+    step: context.step.title
+  })
   const transcript = listMessages(db, sessionId, 8)
   const promptContext = [
     '# Session',
@@ -209,8 +277,11 @@ async function proposeWriteback(
     `Step: ${context.step.title}`,
     `Feedback: ${feedback}`,
     '# Recent messages',
-    ...transcript.map((message) => `${message.role}: ${message.content.slice(0, 500)}`)
-  ].join('\n')
+    ...transcript.map((message) => `${message.role}: ${message.content.slice(0, 500)}`),
+    sourcesBlockFor(bundle.sources)
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 
   const provider = await createProvider(settings, {
     requireKey: true,
@@ -232,22 +303,25 @@ async function proposeWriteback(
   })
 
   return {
-    profileUpdates: proposal.profileUpdates.map((update) => ({
-      field: update.field,
-      value: update.value,
-      ...(update.reason ? { reason: update.reason } : {})
-    })),
-    suggestedNodes: proposal.suggestedNodes.map((node) => ({
-      id: node.id,
-      label: node.label,
-      prereqs: node.prereqs,
-      related: node.related
-    })),
-    planAdjustments: proposal.planAdjustments.map((adjustment) => ({
-      stepId: adjustment.stepId,
-      action: adjustment.action,
-      reason: adjustment.reason
-    }))
+    proposal: {
+      profileUpdates: proposal.profileUpdates.map((update) => ({
+        field: update.field,
+        value: update.value,
+        ...(update.reason ? { reason: update.reason } : {})
+      })),
+      suggestedNodes: proposal.suggestedNodes.map((node) => ({
+        id: node.id,
+        label: node.label,
+        prereqs: node.prereqs,
+        related: node.related
+      })),
+      planAdjustments: proposal.planAdjustments.map((adjustment) => ({
+        stepId: adjustment.stepId,
+        action: adjustment.action,
+        reason: adjustment.reason
+      }))
+    },
+    sources: bundle.sources
   }
 }
 
@@ -314,11 +388,21 @@ export async function gradeLesson(
   })
 
   let writeback: WritebackProposal | null = null
+  let writebackSources: SearchSource[] = []
   if (grade.result === 'pass') {
     try {
-      writeback = await proposeWriteback(db, effective, context, grade.feedback, sessionId)
+      const result = await proposeWriteback(
+        db,
+        effective,
+        context,
+        grade.feedback,
+        sessionId
+      )
+      writeback = result.proposal
+      writebackSources = result.sources
     } catch {
       writeback = null
+      writebackSources = []
     }
   }
 
@@ -333,6 +417,7 @@ export async function gradeLesson(
       masteryState: recorded.masteryState,
       metricId: recorded.metricId
     },
-    writeback
+    writeback,
+    writebackSources
   }
 }

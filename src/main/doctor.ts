@@ -103,19 +103,20 @@ export async function runDoctor(): Promise<void> {
   try {
     const mockSettings = { ...settings, provider: 'mock' as const }
     const goal = 'I want to become a senior web developer and make better architecture decisions'
-    const intake = await runGoalIntake(getDb(), mockSettings, { goal })
-    const answers = intake.questions.map((question) => ({
+    const intakeResult = await runGoalIntake(getDb(), mockSettings, { goal })
+    const answers = intakeResult.intake.questions.map((question) => ({
       questionId: question.id,
       question: question.text,
       answers: [question.options[0]]
     }))
-    const map = await runGoalMap(getDb(), mockSettings, { goal, answers })
+    const mapResult = await runGoalMap(getDb(), mockSettings, { goal, answers })
     report.goalMap = {
       ok: true,
-      title: map.goalTitle,
-      questions: intake.questions.length,
-      areas: map.areas.length,
-      firstArea: map.areas[0]?.title ?? null
+      title: mapResult.map.goalTitle,
+      questions: intakeResult.intake.questions.length,
+      areas: mapResult.map.areas.length,
+      firstArea: mapResult.map.areas[0]?.title ?? null,
+      sources: mapResult.sources.length
     }
   } catch (error) {
     report.goalMap = {

@@ -2,10 +2,12 @@ import { randomUUID } from 'crypto'
 import type {
   QuickAdded,
   QuickAskInput,
-  QuickCaptureInput
+  QuickCaptureInput,
+  SearchSource
 } from '../../shared/learning'
 import type { Settings } from '../../shared/types'
 import { readPromptFile } from '../prompts'
+import { searchForAction, sourcesBlock } from '../search'
 import { captureQuickAsk } from '../store/quick'
 import type { Db } from '../store/sqlite'
 import { createProvider } from './factory'
@@ -21,6 +23,9 @@ async function captureQuick(
   settings: Settings,
   input: QuickCaptureInput
 ): Promise<QuickAdded[]> {
+  const bundle = await searchForAction(db, settings, 'quick-capture', {
+    question: input.question
+  })
   const effective = resolveEffectiveSettings(settings)
   const provider = await createProvider(effective, {
     requireKey: true,
@@ -30,8 +35,9 @@ async function captureQuick(
     '# Question',
     input.question,
     '# Answer',
-    input.answer.slice(0, 4000)
-  ].join('\n')
+    input.answer.slice(0, 4000),
+    sourcesBlock(bundle)
+  ].join('\n\n')
 
   const result = await runJsonAction({
     provider,
@@ -68,19 +74,24 @@ export function captureQuickAnswer(
 }
 
 export async function askQuick(
+  db: Db,
   settings: Settings,
   input: QuickAskInput,
   onDelta: (delta: string) => void
-): Promise<string> {
+): Promise<{ message: string; sources: SearchSource[] }> {
+  const bundle = await searchForAction(db, settings, 'quick', {
+    question: input.question
+  })
   const effective = resolveEffectiveSettings(settings)
   const provider = await createProvider(effective, {
     requireKey: true,
     sessionId: randomUUID()
   })
 
-  const messages: ChatMessage[] = [
-    { role: 'system', content: readPromptFile('quick') }
-  ]
+  const system = [readPromptFile('quick'), sourcesBlock(bundle)]
+    .filter(Boolean)
+    .join('\n\n')
+  const messages: ChatMessage[] = [{ role: 'system', content: system }]
 
   for (const message of input.messages.slice(-10)) {
     messages.push({
@@ -103,5 +114,5 @@ export async function askQuick(
 
   const message = response.text.trim()
   if (!message) throw new Error('The provider returned an empty reply.')
-  return message
+  return { message, sources: bundle.sources }
 }

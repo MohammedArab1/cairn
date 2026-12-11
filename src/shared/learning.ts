@@ -2,6 +2,36 @@ export type ImpliedDepth = 'overview' | 'working' | 'deep'
 
 export type MasteryState = 'unknown' | 'seen' | 'practiced' | 'proven'
 
+export type SearchSourceId =
+  | 'wikipedia'
+  | 'openalex'
+  | 'crossref'
+  | 'arxiv'
+  | 'github'
+  | 'stackexchange'
+  | 'internetarchive'
+  | 'openlibrary'
+  | 'searxng'
+
+export type FreeSearchSourceId = Exclude<SearchSourceId, 'searxng'>
+
+export interface SearchSource {
+  id: string
+  source: SearchSourceId
+  title: string
+  url: string
+  snippet: string
+  publishedAt?: string | null
+  engine?: string | null
+}
+
+export interface SearchBundle {
+  query: string
+  sources: SearchSource[]
+  errors: string[]
+  fetchedAt: string
+}
+
 export type GoalScope = 'focused' | 'broad'
 export type GoalLevel = 'none' | 'aware' | 'working' | 'deep'
 export type GoalTargetLevel = 'aware' | 'working' | 'deep'
@@ -31,6 +61,7 @@ export interface Goal {
   scope: GoalScope
   status: GoalStatus
   areas: GoalArea[]
+  sources: SearchSource[]
   createdAt: string
   updatedAt: string
 }
@@ -94,7 +125,7 @@ export interface GoalAnswer {
 }
 
 export type GoalIntakeResponse =
-  | { ok: true; intake: GoalIntakeResult }
+  | { ok: true; intake: GoalIntakeResult; sources: SearchSource[] }
   | { ok: false; error: AiError }
 
 export interface GoalSummary {
@@ -120,13 +151,16 @@ export interface GoalMapResult {
   assumptions: string
 }
 
-export type GoalMapResponse = { ok: true; map: GoalMapResult } | { ok: false; error: AiError }
+export type GoalMapResponse =
+  | { ok: true; map: GoalMapResult; sources: SearchSource[] }
+  | { ok: false; error: AiError }
 
 export interface GoalCreateInput {
   title: string
   description: string
   scope: GoalScope
   areas: GoalMapAreaDraft[]
+  sources?: SearchSource[]
 }
 
 export interface GoalAreaUpdateInput {
@@ -152,7 +186,9 @@ export interface GoalPlanRequest {
   sessionMinutes?: number
 }
 
-export type GoalPlanResponse = { ok: true; plan: PlanResult; area: GoalArea } | { ok: false; error: AiError }
+export type GoalPlanResponse =
+  | { ok: true; plan: PlanResult; area: GoalArea; sources: SearchSource[] }
+  | { ok: false; error: AiError }
 
 export interface GoalPlanSaveInput {
   goalId: string
@@ -160,6 +196,7 @@ export interface GoalPlanSaveInput {
   title: string
   steps: PlanStepDraft[]
   sessionMinutes?: number
+  sources?: SearchSource[]
 }
 
 export interface LessonCompleteResult {
@@ -296,6 +333,7 @@ export interface LessonMessage {
   id: number
   role: 'user' | 'assistant' | 'system'
   content: string
+  sources: SearchSource[]
   createdAt: string
 }
 
@@ -345,7 +383,12 @@ export interface WritebackProposal {
 }
 
 export type LessonGradeResult =
-  | { ok: true; grade: GradePayload; writeback: WritebackProposal | null }
+  | {
+      ok: true
+      grade: GradePayload
+      writeback: WritebackProposal | null
+      writebackSources: SearchSource[]
+    }
   | { ok: false; error: AiError }
 
 export interface ApplyWritebackInput {
@@ -497,6 +540,7 @@ export interface PlacementView {
   topicSlug: string
   topicTitle: string
   question: PlacementCandidateView | null
+  sources: SearchSource[]
   asked: number
   maxQuestions: number
   done: boolean
@@ -575,6 +619,7 @@ export interface QuickAdded {
 export interface QuickAskMessage {
   role: 'user' | 'assistant'
   content: string
+  sources?: SearchSource[]
 }
 
 export interface QuickAskInput {
@@ -589,7 +634,7 @@ export interface QuickCaptureInput {
 }
 
 export type QuickAskResult =
-  | { ok: true; message: string }
+  | { ok: true; message: string; sources: SearchSource[] }
   | { ok: false; error: AiError }
 
 export interface QuickDeltaEvent {

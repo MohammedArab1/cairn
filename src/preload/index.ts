@@ -108,6 +108,13 @@ const api: Api = {
     restore: () => ipcRenderer.invoke(IPC.dataRestore),
     reset: () => ipcRenderer.invoke(IPC.dataReset)
   },
+  search: {
+    test: (query?: string, settings?: Settings) =>
+      ipcRenderer.invoke(IPC.searchTest, query, settings),
+    keys: () => ipcRenderer.invoke(IPC.searchKeysStatus),
+    setKey: (provider, key) => ipcRenderer.invoke(IPC.searchKeySet, provider, key),
+    clearKey: (provider) => ipcRenderer.invoke(IPC.searchKeyClear, provider)
+  },
   lessons: {
     workspace: (slug: string) => ipcRenderer.invoke(IPC.lessonsWorkspace, slug),
     open: (slug: string, stepId: string) => ipcRenderer.invoke(IPC.lessonsOpen, slug, stepId),

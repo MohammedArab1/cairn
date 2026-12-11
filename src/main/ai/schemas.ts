@@ -384,6 +384,26 @@ export const goalPrioritySchema = z.enum(['low', 'medium', 'high'])
 export const goalScopeSchema = z.enum(['focused', 'broad'])
 export const goalAreaStatusSchema = z.enum(['active', 'enough', 'ignored'])
 
+export const searchSourceSchema = z.object({
+  id: z.string().trim().min(1).max(200),
+  source: z.enum([
+    'wikipedia',
+    'openalex',
+    'crossref',
+    'arxiv',
+    'github',
+    'stackexchange',
+    'internetarchive',
+    'openlibrary',
+    'searxng'
+  ]),
+  title: z.string().trim().min(1).max(500),
+  url: z.string().trim().min(1).max(2000),
+  snippet: z.string().trim().max(2000).default(''),
+  publishedAt: z.string().trim().max(80).nullable().optional(),
+  engine: z.string().trim().max(80).nullable().optional()
+})
+
 export const goalMapAreaSchema = z.object({
   id: identifier,
   title: z.string().trim().min(3).max(120),
@@ -433,7 +453,8 @@ export const goalCreateSchema: z.ZodType<GoalCreateInput> = z.object({
   title: z.string().trim().min(2).max(160),
   description: z.string().trim().max(500).default(''),
   scope: goalScopeSchema,
-  areas: z.array(goalMapAreaSchema).min(1).max(9)
+  areas: z.array(goalMapAreaSchema).min(1).max(9),
+  sources: z.array(searchSourceSchema).max(12).default([])
 })
 
 export const goalAreaUpdateSchema: z.ZodType<GoalAreaUpdateInput> = z.object({
@@ -486,5 +507,6 @@ export const goalPlanSaveSchema: z.ZodType<GoalPlanSaveInput> = z.object({
   areaId: z.string().trim().min(1).max(200),
   title: z.string().trim().min(2).max(160),
   steps: z.array(planStepSchema).min(1).max(8),
-  sessionMinutes: z.number().int().min(5).max(240).optional()
+  sessionMinutes: z.number().int().min(5).max(240).optional(),
+  sources: z.array(searchSourceSchema).max(12).default([])
 })

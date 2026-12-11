@@ -4,6 +4,7 @@ import { migration003 } from './003-metric-rating-note'
 import { migration004 } from './004-goals'
 import { migration005 } from './005-mastery'
 import { migration006 } from './006-goal-area-position'
+import { migration007 } from './007-search-sources'
 import type { Migration } from '../migrate'
 
 export const migrations: Migration[] = [
@@ -12,5 +13,6 @@ export const migrations: Migration[] = [
   migration003,
   migration004,
   migration005,
-  migration006
+  migration006,
+  migration007
 ]

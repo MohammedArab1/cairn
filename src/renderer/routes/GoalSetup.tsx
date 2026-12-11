@@ -8,9 +8,11 @@ import type {
   GoalMapAreaDraft,
   GoalPriority,
   GoalScope,
-  GoalTargetLevel
+  GoalTargetLevel,
+  SearchSource
 } from '../../shared/learning'
 import { PageHeader } from '../components/PageHeader'
+import { SourcesList } from '../components/SourcesList'
 import { Button, inputClass } from '../components/ui'
 import { useUi } from '../lib/ui'
 
@@ -21,6 +23,8 @@ interface GoalDraft {
   stage: 'goal' | 'questions' | 'map'
   intake: GoalIntakeResult | null
   answers: Record<string, string[]>
+  intakeSources: SearchSource[]
+  mapSources: SearchSource[]
   areas: GoalMapAreaDraft[]
   goalTitle: string
   scope: GoalScope
@@ -52,6 +56,8 @@ function readDraft(): GoalDraft | null {
         parsed.stage === 'map' || parsed.stage === 'questions' ? parsed.stage : 'goal',
       intake,
       answers,
+      intakeSources: Array.isArray(parsed.intakeSources) ? parsed.intakeSources : [],
+      mapSources: Array.isArray(parsed.mapSources) ? parsed.mapSources : [],
       areas: Array.isArray(parsed.areas) ? parsed.areas : [],
       goalTitle: parsed.goalTitle ?? '',
       scope: parsed.scope === 'broad' ? 'broad' : 'focused',
@@ -68,6 +74,17 @@ function clearDraft(): void {
   } catch {
     // Draft persistence is a convenience, not a requirement.
   }
+}
+
+function mergeSources(...lists: SearchSource[][]): SearchSource[] {
+  const seen = new Set<string>()
+  const merged: SearchSource[] = []
+  for (const source of lists.flat()) {
+    if (seen.has(source.url)) continue
+    seen.add(source.url)
+    merged.push(source)
+  }
+  return merged
 }
 
 function OptionChip({
@@ -129,6 +146,10 @@ export default function GoalSetup(): React.JSX.Element {
   const [stage, setStage] = useState<'goal' | 'questions' | 'map'>(draft?.stage ?? 'goal')
   const [intake, setIntake] = useState<GoalIntakeResult | null>(draft?.intake ?? null)
   const [answers, setAnswers] = useState<Record<string, string[]>>(draft?.answers ?? {})
+  const [intakeSources, setIntakeSources] = useState<SearchSource[]>(
+    draft?.intakeSources ?? []
+  )
+  const [mapSources, setMapSources] = useState<SearchSource[]>(draft?.mapSources ?? [])
 
   const [asking, setAsking] = useState(false)
   const [building, setBuilding] = useState(false)
@@ -150,6 +171,8 @@ export default function GoalSetup(): React.JSX.Element {
           stage,
           intake,
           answers,
+          intakeSources,
+          mapSources,
           areas,
           goalTitle,
           scope,
@@ -159,7 +182,18 @@ export default function GoalSetup(): React.JSX.Element {
     } catch {
       // Draft persistence is a convenience, not a requirement.
     }
-  }, [goal, stage, intake, answers, areas, goalTitle, scope, assumptions])
+  }, [
+    goal,
+    stage,
+    intake,
+    answers,
+    intakeSources,
+    mapSources,
+    areas,
+    goalTitle,
+    scope,
+    assumptions
+  ])
 
   async function askQuestions(): Promise<void> {
     if (!window.api || goal.trim().length < 8 || asking) return
@@ -173,6 +207,8 @@ export default function GoalSetup(): React.JSX.Element {
         return
       }
       setIntake(response.intake)
+      setIntakeSources(response.sources)
+      setMapSources([])
       setAnswers({})
       setStage('questions')
     } catch (caught) {
@@ -228,6 +264,7 @@ export default function GoalSetup(): React.JSX.Element {
       setGoalTitle(response.map.goalTitle)
       setScope(response.map.scope)
       setAssumptions(response.map.assumptions)
+      setMapSources(response.sources)
       setStage('map')
     } catch (caught) {
       setError({
@@ -273,7 +310,8 @@ export default function GoalSetup(): React.JSX.Element {
           ...area,
           title: area.title.trim(),
           why: area.why.trim()
-        }))
+        })),
+        sources: mergeSources(intakeSources, mapSources)
       })
       clearDraft()
       setActiveGoal(snapshot.goal.id)
@@ -347,6 +385,8 @@ export default function GoalSetup(): React.JSX.Element {
               />
             </label>
           </section>
+
+          <SourcesList sources={mapSources} showEmpty />
 
           <section className="space-y-3">
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -470,6 +510,8 @@ export default function GoalSetup(): React.JSX.Element {
           <div className="rounded-2xl border border-line bg-sand/40 p-4 text-sm leading-relaxed text-stone-700">
             {intake.assumptions}
           </div>
+
+          <SourcesList sources={intakeSources} showEmpty />
 
           {intake.questions.map((question) => {
             const selected = answers[question.id] ?? []

@@ -9,6 +9,7 @@ import type {
   TopicSummary
 } from '../../shared/learning'
 import { PageHeader } from '../components/PageHeader'
+import { SourcesList } from '../components/SourcesList'
 import { Button, inputClass } from '../components/ui'
 import { useUi } from '../lib/ui'
 
@@ -525,6 +526,10 @@ export default function Home(): React.JSX.Element {
           </Button>
         </div>
       </PageHeader>
+
+      <div className="mb-4">
+        <SourcesList sources={goal.sources} />
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <button type="button" className="h-full text-left" onClick={() => setRoute('review')}>

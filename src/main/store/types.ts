@@ -1,4 +1,4 @@
-import type { MasteryState, TopicBrief } from '../../shared/learning'
+import type { MasteryState, SearchSource, TopicBrief } from '../../shared/learning'
 
 export type EvidenceKind = 'self-report' | 'placement' | 'lesson' | 'review'
 export type EvidenceResult = 'pass' | 'partial' | 'fail'
@@ -102,6 +102,7 @@ export interface Topic {
   brief: TopicBrief | null
   goalId: string | null
   areaId: string | null
+  sources: SearchSource[]
   createdAt: string
 }
 
@@ -116,6 +117,7 @@ export interface NewTopic {
   brief?: TopicBrief | null
   goalId?: string | null
   areaId?: string | null
+  sources?: SearchSource[]
   createdAt?: string
 }
 
@@ -173,6 +175,7 @@ export interface Message {
   sessionId: string
   role: 'user' | 'assistant' | 'system'
   content: string
+  sources: SearchSource[]
   createdAt: string
 }
 

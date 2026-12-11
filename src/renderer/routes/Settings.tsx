@@ -4,11 +4,21 @@ import type {
   DataActionResult,
   KeyStatus,
   ModelInfo,
+  SearchKeyProvider,
+  SearchKeyStatus,
+  SearchTestResult,
   Settings as AppSettings,
   TestResult
 } from '../../shared/types'
 import { DEFAULT_SETTINGS } from '../../shared/types'
+import {
+  FREE_SEARCH_SOURCE_IDS,
+  SEARCH_SOURCE_DESCRIPTIONS,
+  SEARCH_SOURCE_LABELS
+} from '../../shared/search'
+import type { FreeSearchSourceId } from '../../shared/learning'
 import { PageHeader } from '../components/PageHeader'
+import { SourcesList } from '../components/SourcesList'
 import { Button, Field, inputClass, Section, StatusText, type UiStatus } from '../components/ui'
 
 function DetailRow({
@@ -45,6 +55,15 @@ export default function Settings(): React.JSX.Element {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [dataStatus, setDataStatus] = useState<UiStatus>({ kind: 'idle' })
   const [dataPath, setDataPath] = useState<string | null>(null)
+  const [searchKeys, setSearchKeys] = useState<SearchKeyStatus | null>(null)
+  const [searchKeyInputs, setSearchKeyInputs] = useState<{
+    github: string
+    stackexchange: string
+  }>({ github: '', stackexchange: '' })
+  const [searchKeyStatus, setSearchKeyStatus] = useState<UiStatus>({ kind: 'idle' })
+  const [searchTestQuery, setSearchTestQuery] = useState('JavaScript closures')
+  const [searchTestResult, setSearchTestResult] = useState<SearchTestResult | null>(null)
+  const [searchTesting, setSearchTesting] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -55,18 +74,21 @@ export default function Settings(): React.JSX.Element {
     }
 
     void (async () => {
-      const [loadedSettings, loadedInfo, loadedKey, loadedModels] = await Promise.all([
-        window.api.settings.get(),
-        window.api.app.info(),
-        window.api.key.status(),
-        window.api.provider.models()
-      ])
+      const [loadedSettings, loadedInfo, loadedKey, loadedModels, loadedSearchKeys] =
+        await Promise.all([
+          window.api.settings.get(),
+          window.api.app.info(),
+          window.api.key.status(),
+          window.api.provider.models(),
+          window.api.search.keys()
+        ])
       if (cancelled) return
       setSettings(loadedSettings)
       setInfo(loadedInfo)
       setKeyStatus(loadedKey)
       setModels(loadedModels.models)
       setModelsError(loadedModels.error ?? null)
+      setSearchKeys(loadedSearchKeys)
     })().catch((error: unknown) => {
       if (!cancelled) setLoadError(error instanceof Error ? error.message : String(error))
     })
@@ -231,6 +253,85 @@ export default function Settings(): React.JSX.Element {
         kind: 'error',
         message: caught instanceof Error ? caught.message : String(caught)
       })
+    }
+  }
+
+  function changeSearchBackend(backend: AppSettings['searchBackend']): void {
+    update('searchBackend', backend)
+    setSearchTestResult(null)
+  }
+
+  function toggleSearchSource(sourceId: FreeSearchSourceId): void {
+    setSettings((current) => {
+      if (!current) return current
+      const active = current.searchSources.includes(sourceId)
+      return {
+        ...current,
+        searchSources: active
+          ? current.searchSources.filter((id) => id !== sourceId)
+          : [...current.searchSources, sourceId]
+      }
+    })
+    setSearchTestResult(null)
+  }
+
+  async function saveSearchKey(provider: SearchKeyProvider): Promise<void> {
+    const key = searchKeyInputs[provider].trim()
+    if (!key) return
+
+    setSearchKeyStatus({ kind: 'busy', message: 'Saving search key…' })
+    try {
+      const result = await window.api.search.setKey(provider, key)
+      if (result.ok) {
+        setSearchKeyInputs((current) => ({ ...current, [provider]: '' }))
+        setSearchKeys(await window.api.search.keys())
+        setSearchKeyStatus({ kind: 'ok', message: 'Search key saved.' })
+      } else {
+        setSearchKeyStatus({ kind: 'error', message: result.error ?? 'Could not save the key.' })
+      }
+    } catch (caught) {
+      setSearchKeyStatus({
+        kind: 'error',
+        message: caught instanceof Error ? caught.message : String(caught)
+      })
+    }
+  }
+
+  async function clearSearchKey(provider: SearchKeyProvider): Promise<void> {
+    if (!window.confirm('Remove the saved search key?')) return
+    setSearchKeyStatus({ kind: 'busy', message: 'Removing search key…' })
+    try {
+      const result = await window.api.search.clearKey(provider)
+      if (result.ok) {
+        setSearchKeys(await window.api.search.keys())
+        setSearchKeyStatus({ kind: 'ok', message: 'Search key removed.' })
+      } else {
+        setSearchKeyStatus({ kind: 'error', message: result.error ?? 'Could not remove the key.' })
+      }
+    } catch (caught) {
+      setSearchKeyStatus({
+        kind: 'error',
+        message: caught instanceof Error ? caught.message : String(caught)
+      })
+    }
+  }
+
+  async function testSearch(): Promise<void> {
+    setSearchTesting(true)
+    setSearchTestResult(null)
+    try {
+      const result = await window.api.search.test(
+        searchTestQuery.trim() || 'JavaScript closures',
+        settings ?? undefined
+      )
+      setSearchTestResult(result)
+    } catch (caught) {
+      setSearchTestResult({
+        ok: false,
+        error: caught instanceof Error ? caught.message : String(caught)
+      })
+    } finally {
+      setSearchTesting(false)
     }
   }
 
@@ -465,8 +566,318 @@ export default function Settings(): React.JSX.Element {
           </Section>
 
           <Section
+            title="Sources"
+            description="Optional source search before answers, questions, maps, plans, and lessons. Grading never uses search."
+          >
+            <label className="flex items-start gap-3 rounded-xl border border-line bg-white/60 p-4">
+              <input
+                type="checkbox"
+                checked={settings.searchEnabled}
+                onChange={(event) => update('searchEnabled', event.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-teal-700"
+              />
+              <span>
+                <span className="block text-sm font-medium text-ink">
+                  Search before AI actions
+                </span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                  Queries go to the selected backend. Sources are used for answers, questions, maps,
+                  plans, and lessons — never for grading.
+                </span>
+              </span>
+            </label>
+
+            <div>
+              <p className="text-[13px] font-medium text-ink">Backend</p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <label
+                  className={`flex items-start gap-2 rounded-xl border bg-white/60 p-3 text-sm ${
+                    settings.searchBackend === 'sources'
+                      ? 'border-accent/60 ring-1 ring-accent/15'
+                      : 'border-line'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="search-backend"
+                    checked={settings.searchBackend === 'sources'}
+                    onChange={() => changeSearchBackend('sources')}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-teal-700"
+                  />
+                  <span>
+                    <span className="block font-medium text-ink">Free source APIs</span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                      Wikipedia, OpenAlex, GitHub, Stack Exchange, and optional academic/book
+                      sources. No key required.
+                    </span>
+                  </span>
+                </label>
+
+                <label
+                  className={`flex items-start gap-2 rounded-xl border bg-white/60 p-3 text-sm ${
+                    settings.searchBackend === 'searxng'
+                      ? 'border-accent/60 ring-1 ring-accent/15'
+                      : 'border-line'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="search-backend"
+                    data-testid="search-backend-searxng"
+                    checked={settings.searchBackend === 'searxng'}
+                    onChange={() => changeSearchBackend('searxng')}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-teal-700"
+                  />
+                  <span>
+                    <span className="block font-medium text-ink">SearXNG</span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                      General web results from a SearXNG instance you run or host.
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <label className="flex items-start gap-3 rounded-xl border border-line bg-white/60 p-4">
+              <input
+                type="checkbox"
+                checked={settings.searchRelevanceCheck}
+                onChange={(event) => update('searchRelevanceCheck', event.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-teal-700"
+              />
+              <span>
+                <span className="block text-sm font-medium text-ink">
+                  Check source relevance with the model
+                </span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                  Adds one small model call when sources are found. It rejects results that only
+                  share a keyword and keeps the ones that fit this lesson.
+                </span>
+              </span>
+            </label>
+
+            {settings.searchBackend === 'sources' ? (
+              <>
+              <div>
+                <p className="text-[13px] font-medium text-ink">Enabled sources</p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {FREE_SEARCH_SOURCE_IDS.map((sourceId) => (
+                    <label
+                      key={sourceId}
+                      className="flex items-start gap-2 rounded-xl border border-line bg-white/60 p-3 text-sm"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={settings.searchSources.includes(sourceId)}
+                        onChange={() => toggleSearchSource(sourceId)}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-teal-700"
+                      />
+                      <span>
+                        <span className="block font-medium text-ink">
+                          {SEARCH_SOURCE_LABELS[sourceId]}
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                          {SEARCH_SOURCE_DESCRIPTIONS[sourceId]}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <Field
+                label="Contact email for OpenAlex and Crossref"
+                hint="Optional. These APIs ask for a contact address so they can rate-limit politely."
+              >
+                <input
+                  type="email"
+                  value={settings.searchContactEmail}
+                  onChange={(event) => update('searchContactEmail', event.target.value)}
+                  placeholder="you@example.com"
+                  className={inputClass}
+                />
+              </Field>
+              </>
+            ) : (
+              <>
+                <Field
+                  label="SearXNG URL"
+                  hint="The base URL of a running instance. Cairn appends /search?format=json."
+                >
+                  <input
+                    type="url"
+                    data-testid="searxng-url"
+                    value={settings.searxngUrl}
+                    onChange={(event) => {
+                      update('searxngUrl', event.target.value)
+                      setSearchTestResult(null)
+                    }}
+                    placeholder="http://127.0.0.1:8080"
+                    className={inputClass}
+                  />
+                </Field>
+
+                <div className="rounded-xl border border-line bg-sand/30 p-4 text-xs leading-relaxed text-stone-700">
+                  <p className="text-sm font-medium text-ink">Enable the JSON API</p>
+                  <p className="mt-1">
+                    SearXNG disables JSON by default. In <code className="font-mono">settings.yml</code>,
+                    make sure the search formats include <code className="font-mono">json</code>:
+                  </p>
+                  <pre className="mt-2 overflow-x-auto rounded-lg bg-white/70 p-3 font-mono text-[11px] leading-relaxed text-stone-700">{`search:
+  formats:
+    - html
+    - json`}</pre>
+                  <p className="mt-2">
+                    Restart SearXNG, then use Test search below. Public instances often disable JSON
+                    and rate-limit clients; a local instance is more reliable.
+                  </p>
+                </div>
+              </>
+            )}
+
+            <div data-testid="search-test-panel" className="rounded-xl border border-line bg-sand/30 p-4">
+              <p className="text-sm font-medium text-ink">Test source search</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                This uses the settings above, even before you save.
+              </p>
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                <input
+                  value={searchTestQuery}
+                  onChange={(event) => setSearchTestQuery(event.target.value)}
+                  placeholder="What do you want to search for?"
+                  className={`${inputClass} flex-1`}
+                />
+                <Button
+                  type="button"
+                  data-testid="search-test-button"
+                  onClick={() => void testSearch()}
+                  disabled={searchTesting}
+                >
+                  {searchTesting ? 'Searching…' : 'Test search'}
+                </Button>
+              </div>
+              {searchTestResult?.ok ? (
+                <div className="mt-3">
+                  {searchTestResult.sources.length > 0 ? (
+                    <SourcesList sources={searchTestResult.sources} />
+                  ) : null}
+                  {searchTestResult.errors.length > 0 ? (
+                    <p
+                      className={`mt-2 text-xs ${
+                        searchTestResult.sources.length > 0 ? 'text-amber-800' : 'text-red-700'
+                      }`}
+                    >
+                      {searchTestResult.sources.length > 0
+                        ? 'Some sources were unavailable'
+                        : 'Search failed'}
+                      : {searchTestResult.errors.join(' · ')}
+                    </p>
+                  ) : searchTestResult.sources.length === 0 ? (
+                    <p className="mt-2 text-xs text-muted">No sources found.</p>
+                  ) : null}
+                </div>
+              ) : searchTestResult ? (
+                <p className="mt-3 text-sm text-red-700">{searchTestResult.error}</p>
+              ) : null}
+            </div>
+
+            {settings.searchBackend === 'sources' ? (
+              <div>
+                <p className="text-[13px] font-medium text-ink">Optional free search keys</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                  GitHub and Stack Exchange work without keys, but their rate limits are lower. A free
+                  personal token or key raises the limits.
+                </p>
+                <div className="mt-3 space-y-3">
+                  <div className="rounded-xl border border-line bg-white/60 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span className="font-medium text-ink">GitHub token</span>
+                      <span className="text-xs text-muted">
+                        {searchKeys?.github ? 'Saved' : 'Not saved'}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                      <input
+                        type="password"
+                        value={searchKeyInputs.github}
+                        onChange={(event) =>
+                          setSearchKeyInputs((current) => ({
+                            ...current,
+                            github: event.target.value
+                          }))
+                        }
+                        placeholder="ghp_…"
+                        autoComplete="off"
+                        className={`${inputClass} flex-1 font-mono text-xs`}
+                      />
+                      <Button type="button" onClick={() => void saveSearchKey('github')}>
+                        Save
+                      </Button>
+                      {searchKeys?.github ? (
+                        <Button
+                          type="button"
+                          variant="danger"
+                          onClick={() => void clearSearchKey('github')}
+                        >
+                          Remove
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-line bg-white/60 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span className="font-medium text-ink">Stack Exchange key</span>
+                      <span className="text-xs text-muted">
+                        {searchKeys?.stackexchange ? 'Saved' : 'Not saved'}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                      <input
+                        type="password"
+                        value={searchKeyInputs.stackexchange}
+                        onChange={(event) =>
+                          setSearchKeyInputs((current) => ({
+                            ...current,
+                            stackexchange: event.target.value
+                          }))
+                        }
+                        placeholder="Stack Apps key"
+                        autoComplete="off"
+                        className={`${inputClass} flex-1 font-mono text-xs`}
+                      />
+                      <Button type="button" onClick={() => void saveSearchKey('stackexchange')}>
+                        Save
+                      </Button>
+                      {searchKeys?.stackexchange ? (
+                        <Button
+                          type="button"
+                          variant="danger"
+                          onClick={() => void clearSearchKey('stackexchange')}
+                        >
+                          Remove
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-2">
+                  <StatusText status={searchKeyStatus} />
+                </div>
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="button" variant="primary" onClick={() => void save()}>
+                {saveStatus.kind === 'busy' ? 'Saving…' : 'Save settings'}
+              </Button>
+              <StatusText status={saveStatus} />
+            </div>
+          </Section>
+
+          <Section
             title="Data"
-            description="One SQLite database and a folder of editable prompt files. Nothing leaves this computer except model requests."
+            description="One SQLite database and a folder of editable prompt files. Nothing leaves this computer except model and source-search requests."
           >
             <dl className="grid gap-3">
               <DetailRow label="Data folder" value={info?.dataDir} mono />

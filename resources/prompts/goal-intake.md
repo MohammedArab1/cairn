@@ -33,3 +33,4 @@ Rules:
 - Do not ask for sensitive personal information.
 - `assumptions` must be falsifiable: the learner should be able to say "no, that is wrong".
 - The learner will answer with taps. Keep the whole questionnaire under a minute.
+- Use the provided sources to make the questions current and specific. Do not quote or summarize them at length.

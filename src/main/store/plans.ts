@@ -64,8 +64,8 @@ export function savePlan(db: Db, input: SavePlanInput): SavePlanResult {
   db.exec('BEGIN IMMEDIATE')
   try {
     db.prepare(
-      `INSERT INTO topics (slug, title, goal, destination, depth, session_minutes, status, brief, goal_id, area_id, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'active', ?, NULL, NULL, ?)`
+      `INSERT INTO topics (slug, title, goal, destination, depth, session_minutes, status, brief, goal_id, area_id, sources, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'active', ?, NULL, NULL, '[]', ?)`
     ).run(
       slug,
       brief.topicTitle,
@@ -185,8 +185,8 @@ export function saveGoalPlan(db: Db, input: GoalPlanSaveInput): SavePlanResult {
     db.prepare(
       `INSERT INTO topics (
          slug, title, goal, destination, depth, session_minutes, status, brief,
-         goal_id, area_id, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, 'active', '{}', ?, ?, ?)`
+         goal_id, area_id, sources, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, 'active', '{}', ?, ?, ?, ?)`
     ).run(
       slug,
       input.title.trim() || area.title,
@@ -196,6 +196,7 @@ export function saveGoalPlan(db: Db, input: GoalPlanSaveInput): SavePlanResult {
       sessionMinutes,
       goal.id,
       area.id,
+      JSON.stringify(input.sources ?? []),
       now
     )
 

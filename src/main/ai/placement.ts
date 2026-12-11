@@ -5,7 +5,8 @@ import type {
   PlacementGrade,
   PlacementStartResult,
   PlacementStopResult,
-  PlacementView
+  PlacementView,
+  SearchSource
 } from '../../shared/learning'
 import {
   applyLadderResultAt,
@@ -15,6 +16,7 @@ import {
   type LadderState
 } from '../../shared/placement'
 import type { Settings } from '../../shared/types'
+import { searchForAction, sourcesBlockFor } from '../search'
 import { applyPlacementEvidence, placementCandidates, placementTopicTitle } from '../store/placement'
 import type { Db } from '../store/sqlite'
 import { toAiError } from './errors'
@@ -39,6 +41,7 @@ interface PlacementSession {
   candidates: PlacementCandidateView[]
   state: LadderState
   question: SessionQuestion | null
+  sources: SearchSource[]
 }
 
 const sessions = new Map<string, PlacementSession>()
@@ -67,6 +70,7 @@ function toView(session: PlacementSession): PlacementView {
           rubric: session.question.rubric
         }
       : null,
+    sources: session.sources,
     asked: state.asked.length,
     maxQuestions: state.maxQuestions,
     done: state.done,
@@ -143,8 +147,11 @@ async function chooseQuestion(
         return `- ${candidate?.label ?? 'unknown'}: ${entry.result}`
       }),
       '# Task',
-      'Choose one unasked candidate inside the remaining range. Write one short production question and a rubric. If the spread is stable, return done.'
-    ].join('\n')
+      'Choose one unasked candidate inside the remaining range. Write one short production question and a rubric. If the spread is stable, return done.',
+      sourcesBlockFor(session.sources)
+    ]
+      .filter(Boolean)
+      .join('\n\n')
 
     const diagnosis = await runJsonAction({
       provider,
@@ -208,6 +215,11 @@ export async function startPlacement(
     }
 
     const effective = resolveEffectiveSettings(settings)
+    const topicTitle = placementTopicTitle(db, topicSlug)
+    const bundle = await searchForAction(db, settings, 'diagnose', {
+      topic: topicTitle,
+      area: topicTitle
+    })
     const provider = await createProvider(effective, {
       requireKey: true,
       sessionId: randomUUID()
@@ -216,10 +228,11 @@ export async function startPlacement(
     const session: PlacementSession = {
       id: randomUUID(),
       topicSlug,
-      topicTitle: placementTopicTitle(db, topicSlug),
+      topicTitle,
       candidates,
       state: createLadder(candidates.length),
-      question: null
+      question: null,
+      sources: bundle.sources
     }
     sessions.set(session.id, session)
 

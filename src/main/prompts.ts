@@ -18,6 +18,7 @@ export const PROMPT_FILES = [
   'grade',
   'diagnose',
   'writeback',
+  'source-relevance',
   'recommend'
 ] as const
 

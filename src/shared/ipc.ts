@@ -66,5 +66,9 @@ export const IPC = {
   placementStop: 'placement:stop',
   appInfo: 'app:info',
   appResetPrompts: 'app:reset-prompts',
-  appOpenDataFolder: 'app:open-data-folder'
+  appOpenDataFolder: 'app:open-data-folder',
+  searchTest: 'search:test',
+  searchKeysStatus: 'search:keys-status',
+  searchKeySet: 'search:key-set',
+  searchKeyClear: 'search:key-clear'
 } as const

@@ -24,4 +24,5 @@ Rules:
 - `profileUpdates` are suggestions; keep them rare and specific.
 - `suggestedNodes` must connect to existing nodes with prereqs or related edges.
 - `planAdjustments` may only `skip`, `reorder`, or `add`. Never delete evidence.
+- Use the provided sources only for suggested next topics. Do not add evidence from them.
 - Use empty arrays when there is nothing to say.

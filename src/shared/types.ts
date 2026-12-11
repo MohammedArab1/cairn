@@ -54,10 +54,14 @@ import type {
   ReviewSnoozeResult,
   SavePlanInput,
   SavePlanResponse,
+  SearchSource,
+  FreeSearchSourceId,
   TopicSummary
 } from './learning'
+import { DEFAULT_SEARCH_SOURCES } from './search'
 
 export type ProviderId = 'opencode-go' | 'openai-compatible' | 'mock'
+export type SearchBackend = 'sources' | 'searxng'
 
 export interface Settings {
   provider: ProviderId
@@ -67,6 +71,12 @@ export interface Settings {
   explanationStyle: 'examples-first' | 'theory-first'
   correctionTone: 'gentle' | 'direct'
   defaultSessionMinutes: number
+  searchEnabled: boolean
+  searchBackend: SearchBackend
+  searchSources: FreeSearchSourceId[]
+  searxngUrl: string
+  searchRelevanceCheck: boolean
+  searchContactEmail: string
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -76,8 +86,26 @@ export const DEFAULT_SETTINGS: Settings = {
   streaming: true,
   explanationStyle: 'examples-first',
   correctionTone: 'direct',
-  defaultSessionMinutes: 30
+  defaultSessionMinutes: 30,
+  searchEnabled: true,
+  searchBackend: 'sources',
+  searchSources: [...DEFAULT_SEARCH_SOURCES],
+  searxngUrl: 'http://127.0.0.1:8080',
+  searchRelevanceCheck: true,
+  searchContactEmail: ''
 }
+
+export type SearchKeyProvider = 'github' | 'stackexchange'
+
+export interface SearchKeyStatus {
+  github: boolean
+  stackexchange: boolean
+  encryptionAvailable: boolean
+}
+
+export type SearchTestResult =
+  | { ok: true; sources: SearchSource[]; errors: string[] }
+  | { ok: false; error: string }
 
 export interface ModelInfo {
   id: string
@@ -231,6 +259,12 @@ export interface Api {
       input: ProfileVerificationGradeInput
     ): Promise<ProfileVerificationGradeResult>
     onDelta(callback: (event: ProfileDeltaEvent) => void): () => void
+  }
+  search: {
+    test(query?: string, settings?: Settings): Promise<SearchTestResult>
+    keys(): Promise<SearchKeyStatus>
+    setKey(provider: SearchKeyProvider, key: string): Promise<SaveResult>
+    clearKey(provider: SearchKeyProvider): Promise<SaveResult>
   }
   data: {
     export(): Promise<DataActionResult>

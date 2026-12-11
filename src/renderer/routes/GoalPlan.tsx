@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react'
-import type { GoalArea, PlanResult, PlanStepDraft } from '../../shared/learning'
+import type {
+  GoalArea,
+  PlanResult,
+  PlanStepDraft,
+  SearchSource
+} from '../../shared/learning'
 import { PageHeader } from '../components/PageHeader'
+import { SourcesList } from '../components/SourcesList'
 import { Button } from '../components/ui'
 import { useUi } from '../lib/ui'
 
@@ -56,6 +62,7 @@ export default function GoalPlan(): React.JSX.Element {
   const title = useUi((state) => state.goalPlanTitle)
   const storedPlan = useUi((state) => state.goalPlan)
   const storedArea = useUi((state) => state.goalPlanArea)
+  const storedSources = useUi((state) => state.goalPlanSources)
   const setGoalPlan = useUi((state) => state.setGoalPlan)
   const setRoute = useUi((state) => state.setRoute)
   const openTopic = useUi((state) => state.openTopic)
@@ -63,6 +70,7 @@ export default function GoalPlan(): React.JSX.Element {
 
   const [plan, setPlan] = useState<PlanResult | null>(storedPlan)
   const [area, setArea] = useState<GoalArea | null>(storedArea)
+  const [sources, setSources] = useState<SearchSource[]>(storedSources)
   const [loading, setLoading] = useState(!storedPlan)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -82,7 +90,8 @@ export default function GoalPlan(): React.JSX.Element {
         if (response.ok) {
           setPlan(response.plan)
           setArea(response.area)
-          setGoalPlan(response.plan, response.area)
+          setSources(response.sources)
+          setGoalPlan(response.plan, response.area, response.sources)
         } else {
           setError(response.error.message)
         }
@@ -109,7 +118,8 @@ export default function GoalPlan(): React.JSX.Element {
         areaId,
         title: title || area.title,
         steps: plan.steps,
-        sessionMinutes: 30
+        sessionMinutes: 30,
+        sources
       })
 
       if (response.ok) {
@@ -186,6 +196,10 @@ export default function GoalPlan(): React.JSX.Element {
         Current <strong>{levelLabel(area.currentLevel)}</strong> → target{' '}
         <strong>{levelLabel(area.targetLevel)}</strong>. Each step ends with an optional check. You
         can mark a lesson as seen and keep moving.
+      </div>
+
+      <div className="mb-5">
+        <SourcesList sources={sources} showEmpty />
       </div>
 
       <div className="space-y-3">

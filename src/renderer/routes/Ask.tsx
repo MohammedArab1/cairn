@@ -4,6 +4,7 @@ import rehypeHighlight from 'rehype-highlight'
 import remarkGfm from 'remark-gfm'
 import type { QuickAdded, QuickAskMessage } from '../../shared/learning'
 import { PageHeader } from '../components/PageHeader'
+import { SourcesList } from '../components/SourcesList'
 import { Button, inputClass } from '../components/ui'
 import { useUi } from '../lib/ui'
 
@@ -38,6 +39,11 @@ function MessageBubble({ message }: { message: QuickAskMessage }): React.JSX.Ele
       <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
         {message.content}
       </ReactMarkdown>
+      {message.sources && message.sources.length > 0 ? (
+        <div className="mt-2">
+          <SourcesList sources={message.sources} />
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -91,7 +97,7 @@ export default function Ask(): React.JSX.Element {
       if (result.ok) {
         setMessages((current) => [
           ...current,
-          { role: 'assistant', content: result.message }
+          { role: 'assistant', content: result.message, sources: result.sources }
         ])
 
         const generation = chatGeneration.current

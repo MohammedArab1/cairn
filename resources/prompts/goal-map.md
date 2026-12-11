@@ -36,4 +36,5 @@ Rules:
 - Do not mark anything as proven. The map is a plan, not evidence.
 - The learner's answers are authoritative. Do not contradict them or ask for them again.
 - `assumptions` must be falsifiable: the learner should be able to say "no, that is wrong".
+- Use the provided sources to inform the areas. Do not add an area that the sources or the goal do not support. Do not invent sources.
 - The learner will correct the map. Propose, do not decide.

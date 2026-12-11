@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PlacementGrade, PlacementView } from '../../shared/learning'
 import { Portal } from './Portal'
+import { SourcesList } from './SourcesList'
 import { Button, inputClass } from './ui'
 
 function resultTone(result: PlacementGrade['result']): string {
@@ -229,6 +230,12 @@ export function PlacementDialog({
                 {view.question.prompt}
               </p>
               <p className="mt-1 text-xs text-muted">Answer from memory. No notes, no hints.</p>
+
+              {view.sources.length > 0 ? (
+                <div className="mt-2">
+                  <SourcesList sources={view.sources} />
+                </div>
+              ) : null}
 
               <textarea
                 data-testid="placement-answer"

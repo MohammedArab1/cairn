@@ -4,6 +4,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { registerIpc } from './ipc'
 import { ensurePrompts } from './prompts'
+import { clearExpiredSearchCache } from './search/cache'
 import { closeDatabase, getDb, openDatabase } from './store/db'
 import { runDoctor } from './doctor'
 
@@ -168,7 +169,53 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
           fail('settings screen did not render')
           return
         }
+        const searchSettingsReady = await waitFor(
+          `document.querySelector('[data-testid="search-test-button"]') !== null`
+        )
+        if (!searchSettingsReady) {
+          fail('source settings did not load')
+          return
+        }
+        await evaluate(
+          `document.querySelector('[data-testid="search-test-panel"]')?.scrollIntoView({ block: 'center' })`
+        )
         await capture('cairn-smoke-settings.png')
+
+        if (!(await clickTestId('search-test-button'))) {
+          fail('source test button not found')
+          return
+        }
+        const searchResultReady = await waitFor(
+          `document.querySelectorAll('[data-testid="source-item"]').length > 0`
+        )
+        if (!searchResultReady) {
+          fail('source test did not return results')
+          return
+        }
+        await capture('cairn-smoke-settings-sources.png')
+
+        if (!(await clickTestId('search-backend-searxng'))) {
+          fail('SearXNG backend option not found')
+          return
+        }
+        const searxngFieldReady = await waitFor(
+          `document.querySelector('[data-testid="searxng-url"]') !== null`
+        )
+        if (!searxngFieldReady) {
+          fail('SearXNG URL field did not appear')
+          return
+        }
+        const searxngUrl = await evaluate<string>(
+          `document.querySelector('[data-testid="searxng-url"]')?.value ?? ''`
+        )
+        if (searxngUrl !== 'http://127.0.0.1:8080') {
+          fail('SearXNG URL did not use the local default')
+          return
+        }
+        await evaluate(
+          `document.querySelector('[data-testid="searxng-url"]')?.scrollIntoView({ block: 'center' })`
+        )
+        await capture('cairn-smoke-settings-searxng.png')
 
         if (!isMockFlow) {
           app.quit()
@@ -227,6 +274,13 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
         )
         if (!questionsReady) {
           fail('the AI-generated questions did not render')
+          return
+        }
+        const questionSources = await waitFor(
+          `document.querySelector('[data-testid="sources-list"]') !== null`
+        )
+        if (!questionSources) {
+          fail('the generated questions did not show sources')
           return
         }
         await capture('cairn-smoke-goal-questions.png')
@@ -296,6 +350,13 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
           fail('goal map home did not render')
           return
         }
+        const goalSources = await waitFor(
+          `document.querySelector('[data-testid="sources-list"]') !== null`
+        )
+        if (!goalSources) {
+          fail('the saved goal did not show sources')
+          return
+        }
         await capture('cairn-smoke-goal-home.png')
 
         const goalCount = getDb().prepare('SELECT COUNT(*) AS count FROM goals').get() as {
@@ -335,6 +396,13 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
           fail('goal plan did not render')
           return
         }
+        const planSources = await waitFor(
+          `document.querySelector('[data-testid="sources-list"]') !== null`
+        )
+        if (!planSources) {
+          fail('the goal plan did not show sources')
+          return
+        }
         await capture('cairn-smoke-goal-plan.png')
 
         if (!(await clickTestId('goal-plan-start'))) {
@@ -348,6 +416,21 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
         )
         if (!lessonReady) {
           fail('the lesson did not stream its first message')
+          return
+        }
+        const lessonSources = await waitFor(
+          `document.querySelector('[data-testid="sources-list"]') !== null`
+        )
+        if (!lessonSources) {
+          fail('the lesson message did not show sources')
+          return
+        }
+
+        const topicSourceRow = getDb()
+          .prepare('SELECT sources FROM topics ORDER BY created_at DESC, rowid DESC LIMIT 1')
+          .get() as { sources: string }
+        if (JSON.parse(topicSourceRow.sources).length < 1) {
+          fail('the saved plan did not persist its sources')
           return
         }
         await capture('cairn-smoke-lesson-seen-before.png')
@@ -649,6 +732,55 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
         await new Promise((resolve) => setTimeout(resolve, 300))
         await capture('cairn-smoke-goals-switched.png')
 
+        if (!(await clickButton('Ask'))) {
+          fail('ask navigation button not found')
+          return
+        }
+        const askReady = await waitFor(
+          `document.querySelector('[data-testid="ask-input"]') !== null`
+        )
+        if (!askReady) {
+          fail('quick ask did not render')
+          return
+        }
+
+        const typedQuestion = await evaluate<boolean>(
+          `(() => {
+            const input = document.querySelector('[data-testid="ask-input"]')
+            if (!(input instanceof HTMLTextAreaElement)) return false
+            const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+            if (!setter) return false
+            setter.call(input, 'What is a monad?')
+            input.dispatchEvent(new Event('input', { bubbles: true }))
+            return true
+          })()`
+        )
+        if (!typedQuestion) {
+          fail('could not type the quick ask question')
+          return
+        }
+
+        if (!(await clickTestId('ask-send'))) {
+          fail('quick ask send button not found')
+          return
+        }
+        const askAnswerReady = await waitFor(
+          `document.querySelector('[data-testid="ask-message"][data-role="assistant"]') !== null`,
+          30_000
+        )
+        if (!askAnswerReady) {
+          fail('quick ask did not answer')
+          return
+        }
+        const askSources = await waitFor(
+          `document.querySelector('[data-testid="sources-list"]') !== null`
+        )
+        if (!askSources) {
+          fail('quick ask did not show sources')
+          return
+        }
+        await capture('cairn-smoke-ask-sources.png')
+
         if (consoleErrors.length > 0) {
           console.log('console errors:', JSON.stringify(consoleErrors.slice(0, 5)))
           fail('the renderer logged console errors')
@@ -679,6 +811,7 @@ if (!gotLock) {
     try {
       openDatabase()
       ensurePrompts()
+      clearExpiredSearchCache(getDb())
       registerIpc()
     } catch (error) {
       dialog.showErrorBox(

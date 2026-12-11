@@ -9,10 +9,12 @@ import type {
   LessonSessionView,
   LessonWorkspace,
   MasteryState,
+  SearchSource,
   WritebackProposal
 } from '../../shared/learning'
 import { MasteryBadge } from '../components/MasteryBadge'
 import { PlacementDialog } from '../components/PlacementDialog'
+import { SourcesList } from '../components/SourcesList'
 import { Button, inputClass } from '../components/ui'
 import { useUi } from '../lib/ui'
 
@@ -53,6 +55,11 @@ function MessageBubble({ message }: { message: LessonMessage }): React.JSX.Eleme
       <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]}>
         {message.content}
       </ReactMarkdown>
+      {message.sources.length > 0 ? (
+        <div className="mt-2">
+          <SourcesList sources={message.sources} />
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -76,6 +83,7 @@ export default function Learn(): React.JSX.Element {
   const [grade, setGrade] = useState<GradePayload | null>(null)
   const [completion, setCompletion] = useState<LessonCompleteResult | null>(null)
   const [writeback, setWriteback] = useState<WritebackProposal | null>(null)
+  const [writebackSources, setWritebackSources] = useState<SearchSource[]>([])
   const [writebackApplied, setWritebackApplied] = useState(false)
   const [placementOpen, setPlacementOpen] = useState(false)
 
@@ -174,6 +182,7 @@ export default function Learn(): React.JSX.Element {
     setGrade(null)
     setCompletion(null)
     setWriteback(null)
+    setWritebackSources([])
     setWritebackApplied(false)
     setAnswer('')
     setStreaming('')
@@ -209,6 +218,7 @@ export default function Learn(): React.JSX.Element {
         id: tempId,
         role: 'user',
         content,
+        sources: [],
         createdAt: new Date().toISOString()
       }
     ])
@@ -248,6 +258,7 @@ export default function Learn(): React.JSX.Element {
       if (result.ok) {
         setGrade(result.grade)
         setWriteback(result.writeback)
+        setWritebackSources(result.writebackSources)
         setWritebackApplied(false)
         setCompletion(null)
         void refreshWorkspace()
@@ -742,6 +753,11 @@ export default function Learn(): React.JSX.Element {
                   <li>• {writeback.profileUpdates.length} profile update(s)</li>
                 ) : null}
               </ul>
+              {writebackSources.length > 0 ? (
+                <div className="mt-2">
+                  <SourcesList sources={writebackSources} />
+                </div>
+              ) : null}
               <div className="mt-3 flex gap-2">
                 <Button
                   type="button"

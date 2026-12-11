@@ -8,8 +8,10 @@ import type {
   GoalFeedbackInput,
   GoalSnapshot,
   GoalSummary,
-  GoalTargetLevel
+  GoalTargetLevel,
+  SearchSource
 } from '../../shared/learning'
+import { parseJson } from './json'
 import { listTopicSummaries } from './lessons'
 import { masteryCountsForGoal } from './mastery'
 import type { Db } from './sqlite'
@@ -20,6 +22,7 @@ interface GoalRow {
   description: string
   scope: 'focused' | 'broad'
   status: 'active' | 'archived' | 'completed'
+  sources: string
   created_at: string
   updated_at: string
 }
@@ -88,6 +91,7 @@ function mapGoal(db: Db, row: unknown): Goal {
     scope: item.scope,
     status: item.status,
     areas: listAreas(db, item.id),
+    sources: parseJson<SearchSource[]>(item.sources, []),
     createdAt: item.created_at,
     updatedAt: item.updated_at
   }
@@ -132,9 +136,17 @@ export function createGoal(db: Db, input: GoalCreateInput): Goal {
   db.exec('BEGIN IMMEDIATE')
   try {
     db.prepare(
-      `INSERT INTO goals (id, title, description, scope, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'active', ?, ?)`
-    ).run(id, input.title.trim(), input.description.trim(), input.scope, now, now)
+      `INSERT INTO goals (id, title, description, scope, status, sources, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'active', ?, ?, ?)`
+    ).run(
+      id,
+      input.title.trim(),
+      input.description.trim(),
+      input.scope,
+      JSON.stringify(input.sources ?? []),
+      now,
+      now
+    )
 
     const insertArea = db.prepare(
       `INSERT INTO goal_areas (

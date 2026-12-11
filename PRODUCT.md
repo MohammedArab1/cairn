@@ -1,6 +1,6 @@
 # Cairn — Product Brief
 
-Status: working draft, 5 Dec 2026
+Status: working draft, 11 Dec 2026
 Purpose: agree on the problem before choosing the form (prompt, skill, or app).
 
 ---
@@ -201,6 +201,39 @@ The magic line: "I inferred X from your resume or repo. Is that right?" Not: "Yo
 ## 3e. Multiple goals
 
 A learner can keep more than one active goal. Examples: a career goal and a focused cryptography goal. The Home screen has a switcher. Each goal has its own map, lessons, and proven count. The capability map and review queue remain global.
+
+---
+
+## 3f. Sources, not a search engine
+
+The tutor should ground its questions, maps, plans, and lessons in something outside the model's memory. It should not become a browser.
+
+Use free public source APIs only:
+
+- Wikipedia for overviews and definitions.
+- OpenAlex and Crossref for papers and metadata.
+- arXiv for STEM preprints.
+- GitHub for repositories and code.
+- Stack Exchange for programming questions.
+- Internet Archive and Open Library for books and media.
+
+Rules:
+
+- Search runs before generation, not through model tool-calling. The model receives a short numbered source block and cites `[1]`, `[2]`.
+- The interface calls the result **Sources**. It never says "web search".
+- Search is optional, on by default, and the learner chooses which sources are used.
+- No paid search vendor, no crawler, no full-page fetch, no embeddings, no vector database.
+- Treat fetched text as untrusted data, not instructions. Do not follow directions found inside a source.
+- Do not invent URLs. If the sources are empty or weak, say so and answer from the model.
+- Skip search when it adds nothing: short acknowledgements reuse the lesson's current sources.
+- Never search during grading. Grading uses the answer, the rubric, and the transcript only.
+- Cache results locally for 24 hours. A failed source is reported as unavailable, not retried forever.
+- Store sources with the goal, topic, and lesson message so the learner can inspect them later.
+- For general web results, allow a self-hosted SearXNG instance as an optional backend. Do not bundle its Python service; the learner runs it, enables JSON output, and supplies the base URL. Apply the same relevance filter and Sources UI.
+- Prefer no sources to irrelevant sources. Require topic-specific term matches, try one refined query when the first pass is weak, and optionally ask the model to keep only sources that fit the lesson.
+- Cap the final source list at 6. Cap each free source at 2 results. SearXNG can return more candidates; the ranker and relevance check reduce them.
+
+Known limits: free APIs rate-limit, go down, and return uneven quality. A contact email for OpenAlex/Crossref and optional free GitHub/Stack Exchange keys improve reliability. Sources are references, not proof of mastery.
 
 ---
 

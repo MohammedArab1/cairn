@@ -37,6 +37,7 @@ function toLessonMessage(message: Message): LessonMessage {
     id: message.id,
     role: message.role,
     content: message.content,
+    sources: message.sources,
     createdAt: message.createdAt
   }
 }

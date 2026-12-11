@@ -6,9 +6,11 @@ import type {
   GoalMapRequest,
   GoalMapResult,
   GoalPlanRequest,
-  PlanResult
+  PlanResult,
+  SearchSource
 } from '../../shared/learning'
 import type { Settings } from '../../shared/types'
+import { searchForAction, sourcesBlock } from '../search'
 import { buildLearnerContext } from '../store/context'
 import { getGoal, getGoalArea } from '../store/goals'
 import { listTopicSummaries } from '../store/lessons'
@@ -38,11 +40,19 @@ function topMasteryNodeIds(db: Db, limit: number): string[] {
     .map((node) => node.id)
 }
 
+export interface GoalIntakeOutcome {
+  intake: GoalIntakeResult
+  sources: SearchSource[]
+}
+
 export async function runGoalIntake(
   db: Db,
   settings: Settings,
   input: GoalIntakeRequest
-): Promise<GoalIntakeResult> {
+): Promise<GoalIntakeOutcome> {
+  const bundle = await searchForAction(db, settings, 'goal-intake', {
+    goal: input.goal
+  })
   const effective = resolveEffectiveSettings(settings)
   const provider = await createProvider(effective, {
     requireKey: true,
@@ -53,11 +63,11 @@ export async function runGoalIntake(
     nodeIds: topMasteryNodeIds(db, 30)
   }).text
 
-  const context = ['# Goal request', `Goal: ${input.goal}`, learner]
+  const context = ['# Goal request', `Goal: ${input.goal}`, learner, sourcesBlock(bundle)]
     .filter(Boolean)
     .join('\n\n')
 
-  return runJsonAction({
+  const intake = await runJsonAction({
     provider,
     settings: effective,
     action: 'goal-intake',
@@ -66,13 +76,23 @@ export async function runGoalIntake(
     maxTokens: 2500,
     mock: () => mockGoalIntake(input)
   })
+
+  return { intake, sources: bundle.sources }
+}
+
+export interface GoalMapOutcome {
+  map: GoalMapResult
+  sources: SearchSource[]
 }
 
 export async function runGoalMap(
   db: Db,
   settings: Settings,
   input: GoalMapRequest
-): Promise<GoalMapResult> {
+): Promise<GoalMapOutcome> {
+  const bundle = await searchForAction(db, settings, 'goal-map', {
+    goal: input.goal
+  })
   const effective = resolveEffectiveSettings(settings)
   const provider = await createProvider(effective, {
     requireKey: true,
@@ -87,11 +107,18 @@ export async function runGoalMap(
     .map((answer) => `- ${answer.question}\n  ${answer.answers.join('; ')}`)
     .join('\n')
 
-  const context = ['# Goal', input.goal, '# Answers', answers, learner]
+  const context = [
+    '# Goal',
+    input.goal,
+    '# Answers',
+    answers,
+    learner,
+    sourcesBlock(bundle)
+  ]
     .filter(Boolean)
     .join('\n\n')
 
-  return runJsonAction({
+  const map = await runJsonAction({
     provider,
     settings: effective,
     action: 'goal-map',
@@ -100,11 +127,14 @@ export async function runGoalMap(
     maxTokens: 4000,
     mock: () => mockGoalMap(input)
   })
+
+  return { map, sources: bundle.sources }
 }
 
 export interface GoalPlanOutcome {
   plan: PlanResult
   area: GoalArea
+  sources: SearchSource[]
 }
 
 export async function runGoalPlan(
@@ -117,6 +147,11 @@ export async function runGoalPlan(
 
   const area = getGoalArea(db, input.areaId)
   if (!area || area.goalId !== goal.id) throw new Error('Goal area not found.')
+
+  const bundle = await searchForAction(db, settings, 'goal-plan', {
+    goal: goal.title,
+    area: area.title
+  })
 
   const effective = resolveEffectiveSettings(settings)
   const provider = await createProvider(effective, {
@@ -146,7 +181,8 @@ export async function runGoalPlan(
     `Priority: ${area.priority}`,
     existing ? '# Existing lessons in this area' : '',
     existing,
-    learner
+    learner,
+    sourcesBlock(bundle)
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -161,5 +197,5 @@ export async function runGoalPlan(
     mock: () => mockGoalPlan(area)
   })
 
-  return { plan, area }
+  return { plan, area, sources: bundle.sources }
 }

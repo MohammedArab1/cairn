@@ -15,6 +15,7 @@ export type ActionName =
   | 'grade'
   | 'writeback'
   | 'diagnose'
+  | 'source-relevance'
   | 'recommend'
   | 'quick-capture'
   | 'profile-capture'

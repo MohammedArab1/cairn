@@ -10,6 +10,8 @@ Checks are optional. A lesson can be marked as **seen** and the learner keeps mo
 
 Over time the goal map and the capability map grow together. A gentle review queue keeps practiced and proven items fresh, and Quick Ask answers one-off questions without a plan or a test.
 
+Before it answers, asks questions, builds a map or plan, or teaches a lesson, Cairn can check free public sources and show them as **Sources**. Search is optional, never uses a paid search vendor, and never runs during grading.
+
 ## How it works
 
 1. Name a goal in one sentence.
@@ -20,6 +22,38 @@ Over time the goal map and the capability map grow together. A gentle review que
 6. Finish a lesson as **seen**, or take the optional check for **practiced** / **proven**.
 7. The map updates. The next gap is recommended. Nothing is repeated.
 8. Add more goals whenever you want; use the Home switcher to move between them.
+
+## Sources
+
+Cairn uses free, public source APIs instead of a search engine or a paid search vendor:
+
+- Wikipedia for overviews and definitions
+- OpenAlex and Crossref for papers and metadata
+- arXiv for STEM preprints
+- GitHub for repositories and code
+- Stack Exchange for programming questions
+- Internet Archive and Open Library for books and media
+
+Sources are fetched before answers, questionnaire generation, goal maps, plans, lessons, Quick Ask, writeback, and placement questions. They are passed to the model as untrusted reference data, cited as `[1]`, `[2]`, and shown in the interface under **Sources**. The app never fetches full pages, crawls sites, or builds a vector index.
+
+Results must match the lesson topic, not just a shared word like “academic” or “method”. If the first query produces too few relevant results, Cairn tries one more query built from the topic, area, step, test prompt, and discussion. When the relevance check is enabled, a small model call then removes candidates that do not fit the lesson. Showing no sources is preferred over showing unrelated ones. The final list is capped at **6 sources**, with at most **2 per free source**; SearXNG may return many candidates, but only the top relevant 6 are displayed.
+
+Search is on by default. Settings lets the learner turn it off, choose which free sources to use, add an optional contact email for OpenAlex/Crossref, and save optional free GitHub or Stack Exchange keys. Results are cached locally for 24 hours. Grading never calls search.
+
+### Optional SearXNG backend
+
+For general web results, Settings can switch from the free source APIs to a SearXNG instance. Cairn does not bundle SearXNG: run it yourself with Docker or Python using [SearXNG's installation docs](https://docs.searxng.org/admin/installation.html), enable JSON in `searxng/settings.yml`:
+
+```yaml
+search:
+  formats:
+    - html
+    - json
+```
+
+Then set the base URL in Settings, for example `http://127.0.0.1:8080`, and use **Test search**. Cairn calls `{url}/search?q=...&format=json`, applies the same relevance filter as the free sources, and shows the results under **Sources**. Public SearXNG instances often disable JSON or rate-limit clients, so a local instance is more reliable.
+
+Free APIs have rate limits and sometimes fail or return weak matches. The app treats a source failure as a missing source, not as a reason to stop the action.
 
 Artifact import (resume, GitHub, portfolio) is planned but not in this version.
 
@@ -56,12 +90,14 @@ Useful scripts:
 Everything lives in the OS application-support folder:
 
 ```
-<userData>/data/knowledge.db     SQLite database
+<userData>/data/knowledge.db     SQLite database (includes the 24h source cache)
 <userData>/data/prompts/*.md     editable teaching rulebook
 <userData>/exports/              JSON/CSV exports
+<userData>/credentials.bin       encrypted model API key
+<userData>/search-credentials.bin  encrypted optional search keys
 ```
 
-The database stores goals, goal areas, mastery state, lessons, evidence, reviews, and the learner profile. The API key is stored with the OS keychain through Electron `safeStorage`, never in the database or settings.
+The database stores goals, goal areas, mastery state, lessons, evidence, reviews, the learner profile, and the sources attached to goals, topics, and messages. API keys and optional search keys are stored with the OS keychain through Electron `safeStorage`, never in the database or settings.
 
 ## Provider
 

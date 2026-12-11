@@ -37,3 +37,4 @@ Rules:
 - Order the steps so each one only needs earlier steps or the known set.
 - The final step should require the area's target level, not a new area.
 - Use plain language. No "capability nodes", "frontier", or "confidence".
+- Use the provided sources to inform the steps. Do not invent resources, tutorials, or URLs.

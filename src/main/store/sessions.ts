@@ -1,4 +1,6 @@
 import type { Db } from './sqlite'
+import { parseJson } from './json'
+import type { SearchSource } from '../../shared/learning'
 import type { Message, NewSession, Session } from './types'
 
 interface SessionRow {
@@ -19,6 +21,7 @@ interface MessageRow {
   session_id: string
   role: 'user' | 'assistant' | 'system'
   content: string
+  sources: string
   created_at: string
 }
 
@@ -45,6 +48,7 @@ function mapMessage(row: unknown): Message {
     sessionId: item.session_id,
     role: item.role,
     content: item.content,
+    sources: parseJson<SearchSource[]>(item.sources, []),
     createdAt: item.created_at
   }
 }
@@ -96,6 +100,7 @@ export function appendMessage(
     sessionId: string
     role: 'user' | 'assistant' | 'system'
     content: string
+    sources?: SearchSource[]
     createdAt?: string
   }
 ): Message {
@@ -105,9 +110,16 @@ export function appendMessage(
   try {
     const inserted = db
       .prepare(
-        'INSERT INTO messages (session_id, role, content, created_at) VALUES (?, ?, ?, ?)'
+        `INSERT INTO messages (session_id, role, content, sources, created_at)
+         VALUES (?, ?, ?, ?, ?)`
       )
-      .run(input.sessionId, input.role, input.content, createdAt)
+      .run(
+        input.sessionId,
+        input.role,
+        input.content,
+        JSON.stringify(input.sources ?? []),
+        createdAt
+      )
 
     db.prepare('UPDATE sessions SET message_count = message_count + 1 WHERE id = ?').run(
       input.sessionId
@@ -120,6 +132,7 @@ export function appendMessage(
       sessionId: input.sessionId,
       role: input.role,
       content: input.content,
+      sources: input.sources ?? [],
       createdAt
     }
   } catch (error) {

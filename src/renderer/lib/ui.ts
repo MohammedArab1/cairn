@@ -5,6 +5,7 @@ import type {
   IntakeResult,
   PlanResult,
   SavedTopic,
+  SearchSource,
   TopicBrief
 } from '../../shared/learning'
 
@@ -45,6 +46,7 @@ interface UiState {
   activeAreaId: string
   goalPlan: PlanResult | null
   goalPlanArea: GoalArea | null
+  goalPlanSources: SearchSource[]
   goalPlanTitle: string
   dueCount: number
 
@@ -54,7 +56,7 @@ interface UiState {
   startTopic: (topic: string) => void
   openTopic: (slug: string) => void
   startGoalLesson: (goalId: string, areaId: string, title: string) => void
-  setGoalPlan: (plan: PlanResult, area: GoalArea) => void
+  setGoalPlan: (plan: PlanResult, area: GoalArea, sources?: SearchSource[]) => void
   clearGoalPlan: () => void
   setIntake: (intake: IntakeResult) => void
   setAssumption: (assumption: string) => void
@@ -90,6 +92,7 @@ const initialFlow = {
   activeAreaId: '',
   goalPlan: null,
   goalPlanArea: null,
+  goalPlanSources: [],
   goalPlanTitle: ''
 }
 
@@ -115,13 +118,21 @@ export const useUi = create<UiState>((set) => ({
       goalPlanTitle,
       goalPlan: null,
       goalPlanArea: null,
+      goalPlanSources: [],
       route: 'goal-plan'
     }),
 
-  setGoalPlan: (goalPlan, goalPlanArea) => set({ goalPlan, goalPlanArea }),
+  setGoalPlan: (goalPlan, goalPlanArea, goalPlanSources = []) =>
+    set({ goalPlan, goalPlanArea, goalPlanSources }),
 
   clearGoalPlan: () =>
-    set({ goalPlan: null, goalPlanArea: null, goalPlanTitle: '', activeAreaId: '' }),
+    set({
+      goalPlan: null,
+      goalPlanArea: null,
+      goalPlanSources: [],
+      goalPlanTitle: '',
+      activeAreaId: ''
+    }),
 
   setIntake: (intake) =>
     set({

@@ -21,3 +21,4 @@ Rules:
 - Do not ask about something already tested in this run.
 - Set `done` to true when the confidence spread is stable, or when eight questions are used.
 - When `done` is true, return an empty question and rubric.
+- Use the provided sources only to make a scenario realistic. Do not reveal or quote them.

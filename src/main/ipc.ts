@@ -53,6 +53,8 @@ import type {
   ModelsResult,
   PromptsResetResult,
   SaveResult,
+  SearchKeyStatus,
+  SearchTestResult,
   Settings,
   TestResult
 } from '../shared/types'
@@ -104,7 +106,9 @@ import {
   updateKnowledgeLabel
 } from './store/knowledge'
 import { clearApiKey, encryptionAvailable, hasApiKey, setApiKey } from './keys'
+import { searchKeyStatus, setSearchKey, clearSearchKey } from './keys'
 import { countPromptFiles, promptsTargetDir, resetPrompts } from './prompts'
+import { runSearch } from './search'
 import { dbInfo, getDataDir, getDb } from './store/db'
 import {
   createGoal,
@@ -268,8 +272,8 @@ export function registerIpc(): void {
     async (_event, input: unknown): Promise<GoalIntakeResponse> => {
       try {
         const parsed = goalIntakeRequestSchema.parse(input)
-        const intake = await runGoalIntake(getDb(), getSettings(), parsed)
-        return { ok: true, intake }
+        const result = await runGoalIntake(getDb(), getSettings(), parsed)
+        return { ok: true, intake: result.intake, sources: result.sources }
       } catch (error) {
         return { ok: false, error: toAiError(error) }
       }
@@ -281,8 +285,8 @@ export function registerIpc(): void {
     async (_event, input: unknown): Promise<GoalMapResponse> => {
       try {
         const parsed = goalMapRequestSchema.parse(input)
-        const map = await runGoalMap(getDb(), getSettings(), parsed)
-        return { ok: true, map }
+        const result = await runGoalMap(getDb(), getSettings(), parsed)
+        return { ok: true, map: result.map, sources: result.sources }
       } catch (error) {
         return { ok: false, error: toAiError(error) }
       }
@@ -295,7 +299,12 @@ export function registerIpc(): void {
       try {
         const parsed = goalPlanRequestSchema.parse(input)
         const result = await runGoalPlan(getDb(), getSettings(), parsed)
-        return { ok: true, plan: result.plan, area: result.area }
+        return {
+          ok: true,
+          plan: result.plan,
+          area: result.area,
+          sources: result.sources
+        }
       } catch (error) {
         return { ok: false, error: toAiError(error) }
       }
@@ -413,7 +422,12 @@ export function registerIpc(): void {
         const sessionId = z.string().min(1).max(120).parse(sessionInput)
         const answer = z.string().trim().min(1).max(8000).parse(answerInput)
         const result = await gradeLesson(getDb(), getSettings(), sessionId, answer)
-        return { ok: true, grade: result.grade, writeback: result.writeback }
+        return {
+          ok: true,
+          grade: result.grade,
+          writeback: result.writeback,
+          writebackSources: result.writebackSources
+        }
       } catch (error) {
         return { ok: false, error: toAiError(error) }
       }
@@ -645,7 +659,7 @@ export function registerIpc(): void {
     async (event, input: unknown): Promise<QuickAskResult> => {
       try {
         const parsed = quickAskInputSchema.parse(input)
-        const message = await askQuick(getSettings(), parsed, (delta) => {
+        const result = await askQuick(getDb(), getSettings(), parsed, (delta) => {
           if (!event.sender.isDestroyed()) {
             event.sender.send(IPC.quickDelta, {
               requestId: parsed.requestId,
@@ -653,7 +667,7 @@ export function registerIpc(): void {
             })
           }
         })
-        return { ok: true, message }
+        return { ok: true, message: result.message, sources: result.sources }
       } catch (error) {
         return { ok: false, error: toAiError(error) }
       }
@@ -795,6 +809,61 @@ export function registerIpc(): void {
   ipcMain.handle(IPC.dataBackup, (): DataActionResult => backupData())
   ipcMain.handle(IPC.dataRestore, (): Promise<DataActionResult> => restoreData())
   ipcMain.handle(IPC.dataReset, (): DataActionResult => resetData())
+
+  ipcMain.handle(
+    IPC.searchTest,
+    async (_event, input: unknown, settingsInput: unknown): Promise<SearchTestResult> => {
+      try {
+        const query =
+          typeof input === 'string' && input.trim().length > 0
+            ? input.trim().slice(0, 500)
+            : 'JavaScript closures'
+        const settings =
+          settingsInput === undefined
+            ? getSettings()
+            : settingsSchema.parse(settingsInput)
+        const bundle = await runSearch(getDb(), { ...settings, searchEnabled: true }, {
+          action: 'quick',
+          query,
+          maxPerSource: 2,
+          maxSources: 6,
+          force: true
+        })
+        return { ok: true, sources: bundle.sources, errors: bundle.errors }
+      } catch (error) {
+        return { ok: false, error: message(error) }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC.searchKeysStatus, (): Promise<SearchKeyStatus> => searchKeyStatus())
+
+  ipcMain.handle(
+    IPC.searchKeySet,
+    async (_event, providerInput: unknown, keyInput: unknown): Promise<SaveResult> => {
+      try {
+        const provider = z.enum(['github', 'stackexchange']).parse(providerInput)
+        const key = z.string().trim().min(1).max(500).parse(keyInput)
+        await setSearchKey(provider, key)
+        return { ok: true }
+      } catch (error) {
+        return { ok: false, error: message(error) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC.searchKeyClear,
+    async (_event, providerInput: unknown): Promise<SaveResult> => {
+      try {
+        const provider = z.enum(['github', 'stackexchange']).parse(providerInput)
+        await clearSearchKey(provider)
+        return { ok: true }
+      } catch (error) {
+        return { ok: false, error: message(error) }
+      }
+    }
+  )
 
   ipcMain.handle(IPC.appInfo, (): AppInfo => {
     const info = dbInfo()

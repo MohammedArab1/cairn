@@ -20,3 +20,4 @@ Rules:
 - Do not claim the learner already knows them; this is only a map entry.
 - No duplicate labels.
 - If the exchange is not about a learnable topic, return `{ "topic": "", "capabilities": [] }`.
+- Use the provided sources only to confirm terms. Never claim the learner knows something.

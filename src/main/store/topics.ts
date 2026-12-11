@@ -1,4 +1,4 @@
-import type { TopicBrief } from '../../shared/learning'
+import type { SearchSource, TopicBrief } from '../../shared/learning'
 import type { Db } from './sqlite'
 import { parseJson } from './json'
 import type { NewStep, NewTopic, PlanStep, Topic } from './types'
@@ -14,6 +14,7 @@ interface TopicRow {
   brief: string
   goal_id: string | null
   area_id: string | null
+  sources: string
   created_at: string
 }
 
@@ -46,6 +47,7 @@ function mapTopic(row: unknown): Topic {
     brief: hasBrief ? brief : null,
     goalId: item.goal_id ?? null,
     areaId: item.area_id ?? null,
+    sources: parseJson<SearchSource[]>(item.sources, []),
     createdAt: item.created_at
   }
 }
@@ -73,9 +75,10 @@ export function createTopic(db: Db, input: NewTopic): Topic {
 
   db.prepare(
     `INSERT INTO topics (
-       slug, title, goal, destination, depth, session_minutes, status, brief, goal_id, area_id, created_at
+       slug, title, goal, destination, depth, session_minutes, status, brief,
+       goal_id, area_id, sources, created_at
      )
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(slug) DO UPDATE SET
        title = excluded.title,
        goal = excluded.goal,
@@ -85,7 +88,8 @@ export function createTopic(db: Db, input: NewTopic): Topic {
        status = excluded.status,
        brief = excluded.brief,
        goal_id = excluded.goal_id,
-       area_id = excluded.area_id`
+       area_id = excluded.area_id,
+       sources = excluded.sources`
   ).run(
     input.slug,
     input.title,
@@ -97,6 +101,7 @@ export function createTopic(db: Db, input: NewTopic): Topic {
     JSON.stringify(input.brief ?? null),
     input.goalId ?? null,
     input.areaId ?? null,
+    JSON.stringify(input.sources ?? []),
     createdAt
   )
 
