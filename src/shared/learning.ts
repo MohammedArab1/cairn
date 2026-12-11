@@ -1,5 +1,182 @@
 export type ImpliedDepth = 'overview' | 'working' | 'deep'
 
+export type MasteryState = 'unknown' | 'seen' | 'practiced' | 'proven'
+
+export type GoalScope = 'focused' | 'broad'
+export type GoalLevel = 'none' | 'aware' | 'working' | 'deep'
+export type GoalTargetLevel = 'aware' | 'working' | 'deep'
+export type GoalPriority = 'low' | 'medium' | 'high'
+export type GoalAreaStatus = 'active' | 'enough' | 'ignored'
+export type GoalStatus = 'active' | 'archived' | 'completed'
+
+export interface GoalArea {
+  id: string
+  goalId: string
+  title: string
+  why: string
+  targetLevel: GoalTargetLevel
+  currentLevel: GoalLevel
+  priority: GoalPriority
+  status: GoalAreaStatus
+  source: 'ai' | 'user'
+  position: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Goal {
+  id: string
+  title: string
+  description: string
+  scope: GoalScope
+  status: GoalStatus
+  areas: GoalArea[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface MasteryEvent {
+  id: number
+  nodeId: string
+  state: MasteryState
+  source: string
+  note: string | null
+  sessionId: string | null
+  createdAt: string
+}
+
+export interface GoalMasteryCounts {
+  unknown: number
+  seen: number
+  practiced: number
+  proven: number
+}
+
+export interface GoalSnapshot {
+  goal: Goal
+  gaps: GoalArea[]
+  nextGap: GoalArea | null
+  mastery: GoalMasteryCounts
+  lessons: TopicSummary[]
+}
+
+export interface GoalMapAreaDraft {
+  id: string
+  title: string
+  why: string
+  targetLevel: GoalTargetLevel
+  currentLevel: GoalLevel
+  priority: GoalPriority
+}
+
+export interface GoalIntakeQuestion {
+  id: string
+  text: string
+  kind: 'single' | 'multi'
+  options: string[]
+}
+
+export interface GoalIntakeResult {
+  goalTitle: string
+  scope: GoalScope
+  questions: GoalIntakeQuestion[]
+  assumptions: string
+}
+
+export interface GoalIntakeRequest {
+  goal: string
+}
+
+export interface GoalAnswer {
+  questionId: string
+  question: string
+  answers: string[]
+}
+
+export type GoalIntakeResponse =
+  | { ok: true; intake: GoalIntakeResult }
+  | { ok: false; error: AiError }
+
+export interface GoalSummary {
+  id: string
+  title: string
+  description: string
+  scope: GoalScope
+  areaCount: number
+  gapCount: number
+  nextGapTitle: string | null
+  updatedAt: string
+}
+
+export interface GoalMapRequest {
+  goal: string
+  answers: GoalAnswer[]
+}
+
+export interface GoalMapResult {
+  goalTitle: string
+  scope: GoalScope
+  areas: GoalMapAreaDraft[]
+  assumptions: string
+}
+
+export type GoalMapResponse = { ok: true; map: GoalMapResult } | { ok: false; error: AiError }
+
+export interface GoalCreateInput {
+  title: string
+  description: string
+  scope: GoalScope
+  areas: GoalMapAreaDraft[]
+}
+
+export interface GoalAreaUpdateInput {
+  areaId: string
+  patch: Partial<
+    Pick<
+      GoalArea,
+      'title' | 'why' | 'targetLevel' | 'currentLevel' | 'priority' | 'status'
+    >
+  >
+}
+
+export interface GoalFeedbackInput {
+  goalId: string
+  areaId: string
+  action: 'enough' | 'deeper' | 'ignore' | 'wrong' | 'accept' | 'skip'
+  note?: string
+}
+
+export interface GoalPlanRequest {
+  goalId: string
+  areaId: string
+  sessionMinutes?: number
+}
+
+export type GoalPlanResponse = { ok: true; plan: PlanResult; area: GoalArea } | { ok: false; error: AiError }
+
+export interface GoalPlanSaveInput {
+  goalId: string
+  areaId: string
+  title: string
+  steps: PlanStepDraft[]
+  sessionMinutes?: number
+}
+
+export interface LessonCompleteResult {
+  ok: true
+  stepStatus: string
+  masteryState: MasteryState
+  areaLevel: GoalLevel | null
+}
+
+export type LessonCompleteResponse =
+  | LessonCompleteResult
+  | { ok: false; error: AiError }
+
+export type ReviewSnoozeResult =
+  | { ok: true; nextReviewAt: string }
+  | { ok: false; error: string }
+
 export interface DestinationOption {
   id: string
   label: string
@@ -101,6 +278,8 @@ export interface TopicSummary {
   passedCount: number
   activeStepId: string | null
   createdAt: string
+  goalId?: string | null
+  areaId?: string | null
 }
 
 export interface LessonStep {
@@ -109,6 +288,7 @@ export interface LessonStep {
   title: string
   capabilityId: string | null
   status: string
+  masteryState: MasteryState
   test: PlanTest
 }
 
@@ -124,6 +304,7 @@ export interface LessonWorkspace {
   steps: LessonStep[]
   activeStepId: string | null
   progress: { passed: number; total: number }
+  masteryCounts: Record<MasteryState, number>
 }
 
 export interface LessonSessionView {
@@ -148,6 +329,7 @@ export interface GradePayload {
   evidenceNote: string
   firstAttempt: boolean
   stepStatus: string
+  masteryState: MasteryState
   metricId: number
 }
 
@@ -191,6 +373,7 @@ export interface ReviewItem {
   ease: number
   confidence: number
   status: string
+  masteryState: MasteryState
   question: string
   rubric: string[]
   lastTestedAt: string | null
@@ -226,6 +409,7 @@ export interface KnowledgeNodeView {
   topicSlug: string
   topicTitle: string
   status: string
+  masteryState: MasteryState
   confidence: number
   lastResult: string | null
   lastTestedAt: string | null
@@ -253,6 +437,7 @@ export interface KnowledgeSnapshot {
 export interface KnowledgeFilters {
   topicSlug?: string
   status?: string
+  mastery?: MasteryState | 'all'
   search?: string
   dueOnly?: boolean
 }
@@ -274,6 +459,7 @@ export interface KnowledgeEdgeView {
 export interface KnowledgeDetail {
   node: KnowledgeNodeView
   evidence: KnowledgeEvidence[]
+  masteryEvents: MasteryEvent[]
   prereqs: KnowledgeEdgeView[]
   related: KnowledgeEdgeView[]
   question: string

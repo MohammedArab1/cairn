@@ -11,7 +11,7 @@ export function mockLessonText(): string {
     '',
     'A useful habit here is to separate what the text says from what later readers inferred from it. Those are different claims, and mixing them is where most confusion starts.',
     '',
-    'When you are ready, click **Test me**. Answer in your own words; I am looking for the structure, not a polished essay.'
+    'When you are ready, mark this lesson as seen and keep moving. If you want to test yourself, use the optional check. The check is not a gate.'
   ].join('\n')
 }
 

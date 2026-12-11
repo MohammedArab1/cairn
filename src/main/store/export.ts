@@ -2,9 +2,11 @@ import { mkdirSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import type { Db } from './sqlite'
 import { listAllEvidence, listEdges, listNodes } from './nodes'
+import { listAllMasteryEvents } from './mastery'
 import { listAllMessages, listSessions } from './sessions'
 import { getProfile } from './profile'
 import { listMetrics } from './metrics'
+import { listGoals } from './goals'
 import { listSteps, listTopics } from './topics'
 import type { Metric } from './types'
 
@@ -66,16 +68,20 @@ export function exportSnapshot(db: Db, targetDir: string, now = new Date()): Exp
   const nodes = listNodes(db, { includeArchived: true })
   const edges = listEdges(db)
   const evidence = listAllEvidence(db)
+  const masteryEvents = listAllMasteryEvents(db)
+  const goals = listGoals(db)
   const sessions = listSessions(db)
   const messages = listAllMessages(db)
   const metrics = listMetrics(db)
 
   writeJson('profile.json', profile)
+  writeJson('goals.json', goals)
   writeJson('topics.json', topics)
   writeJson('steps.json', steps)
   writeJson('nodes.json', nodes)
   writeJson('edges.json', edges)
   writeJsonLines('evidence.jsonl', evidence)
+  writeJsonLines('mastery-events.jsonl', masteryEvents)
   writeJson('sessions.json', sessions)
   writeJsonLines('messages.jsonl', messages)
   writeFileSync(join(targetDir, 'metrics.csv'), metricsCsv(metrics))
@@ -83,11 +89,13 @@ export function exportSnapshot(db: Db, targetDir: string, now = new Date()): Exp
 
   const counts = {
     profile: 1,
+    goals: goals.length,
     topics: topics.length,
     steps: steps.length,
     nodes: nodes.length,
     edges: edges.length,
     evidence: evidence.length,
+    masteryEvents: masteryEvents.length,
     sessions: sessions.length,
     messages: messages.length,
     metrics: metrics.length

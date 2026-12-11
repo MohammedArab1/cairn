@@ -1,5 +1,6 @@
 import type { ReviewItem, ReviewQueue } from '../../shared/learning'
 import { addEvidence, getNode, listNodesByIds, nodeStates } from './nodes'
+import { resultToMastery, setMasteryState } from './mastery'
 import type { Db } from './sqlite'
 import { findStepByCapability, getTopic } from './topics'
 import type { EvidenceResult, KnowledgeNode } from './types'
@@ -10,7 +11,10 @@ export function countDueReviews(db: Db, now = new Date()): number {
   const row = db
     .prepare(
       `SELECT COUNT(*) AS count FROM nodes
-       WHERE archived_at IS NULL AND next_review_at IS NOT NULL AND next_review_at <= ?`
+       WHERE archived_at IS NULL
+         AND next_review_at IS NOT NULL
+         AND next_review_at <= ?
+         AND mastery_state IN ('practiced', 'proven')`
     )
     .get(now.toISOString()) as { count: number }
 
@@ -21,7 +25,10 @@ export function listDueReviews(db: Db, now = new Date()): ReviewQueue {
   const rows = db
     .prepare(
       `SELECT id FROM nodes
-       WHERE archived_at IS NULL AND next_review_at IS NOT NULL AND next_review_at <= ?
+       WHERE archived_at IS NULL
+         AND next_review_at IS NOT NULL
+         AND next_review_at <= ?
+         AND mastery_state IN ('practiced', 'proven')
        ORDER BY next_review_at ASC`
     )
     .all(now.toISOString()) as Array<{ id: string }>
@@ -53,6 +60,7 @@ export function listDueReviews(db: Db, now = new Date()): ReviewQueue {
       ease: node.ease,
       confidence: state?.confidence ?? 0,
       status: state?.status ?? 'unknown',
+      masteryState: node.masteryState,
       question:
         step?.test.prompt ?? `Explain “${node.label}” in your own words, without notes.`,
       rubric:
@@ -83,5 +91,28 @@ export function recordReview(
     createdAt: input.createdAt
   })
 
+  setMasteryState(db, {
+    nodeId: input.nodeId,
+    state: resultToMastery(input.result),
+    source: 'review',
+    note: input.note ?? null,
+    createdAt: input.createdAt,
+    schedule: false
+  })
+
   return getNode(db, input.nodeId) as KnowledgeNode
+}
+
+export function snoozeReview(
+  db: Db,
+  nodeId: string,
+  days = 3,
+  now = new Date()
+): { nextReviewAt: string } {
+  const node = getNode(db, nodeId)
+  if (!node) throw new Error('Capability not found.')
+
+  const next = new Date(now.getTime() + Math.max(1, days) * DAY_MS).toISOString()
+  db.prepare('UPDATE nodes SET next_review_at = ? WHERE id = ?').run(next, nodeId)
+  return { nextReviewAt: next }
 }

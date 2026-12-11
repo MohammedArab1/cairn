@@ -1,6 +1,7 @@
 import type { QuickAdded } from '../../shared/learning'
 import { slugify } from '../../shared/slug'
-import { addEvidence, addNodes, getNode, listNodes } from './nodes'
+import { addNodes, getNode, listNodes } from './nodes'
+import { setMasteryState } from './mastery'
 import type { Db } from './sqlite'
 
 export interface QuickCapabilityInput {
@@ -30,12 +31,14 @@ export function captureQuickAsk(
 
     const match = byLabel.get(key)
     if (match) {
-      addEvidence(db, {
-        nodeId: match.id,
-        kind: 'self-report',
-        result: 'partial',
-        note
-      })
+      if (match.masteryState === 'unknown' || match.masteryState === 'seen') {
+        setMasteryState(db, {
+          nodeId: match.id,
+          state: 'seen',
+          source: 'quick-ask',
+          note
+        })
+      }
       added.push({ id: match.id, label: match.label })
       continue
     }
@@ -49,10 +52,10 @@ export function captureQuickAsk(
     }
 
     addNodes(db, [{ id, label, topicSlug, createdBy: 'ai' }])
-    addEvidence(db, {
+    setMasteryState(db, {
       nodeId: id,
-      kind: 'self-report',
-      result: 'partial',
+      state: 'seen',
+      source: 'quick-ask',
       note
     })
     added.push({ id, label })

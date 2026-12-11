@@ -13,7 +13,13 @@ import { apiKeySchema, settingsSchema } from '../shared/schemas'
 import { FALLBACK_MODELS } from '../shared/fallback-models'
 import type {
   ApplyWritebackResult,
+  GoalIntakeResponse,
+  GoalMapResponse,
+  GoalPlanResponse,
+  GoalSnapshot,
+  GoalSummary,
   IntakeResponse,
+  LessonCompleteResponse,
   LessonGradeResult,
   LessonMessageResult,
   LessonSendResult,
@@ -35,6 +41,7 @@ import type {
   RecommendResult,
   ReviewGradeResult,
   ReviewQueue,
+  ReviewSnoozeResult,
   SavePlanResponse,
   TopicSummary
 } from '../shared/learning'
@@ -44,6 +51,7 @@ import type {
   KeyStatus,
   MetricsRateResult,
   ModelsResult,
+  PromptsResetResult,
   SaveResult,
   Settings,
   TestResult
@@ -51,6 +59,7 @@ import type {
 import { runIntake, runPlan } from './ai/actions'
 import { toAiError } from './ai/errors'
 import { createProvider } from './ai/factory'
+import { runGoalIntake, runGoalMap, runGoalPlan } from './ai/goals'
 import { beginLesson, gradeLesson, sendLessonMessage } from './ai/lessons'
 import { answerPlacement, startPlacement, stopPlacement } from './ai/placement'
 import {
@@ -64,6 +73,14 @@ import { getRecommendations } from './ai/recommend'
 import { gradeReview } from './ai/reviews'
 import {
   applyWritebackSchema,
+  goalAreaUpdateSchema,
+  goalCreateSchema,
+  goalFeedbackSchema,
+  goalIntakeRequestSchema,
+  goalMapRequestSchema,
+  goalPlanRequestSchema,
+  goalPlanSaveSchema,
+  masteryStateSchema,
   planRequestSchema,
   profileApplySchema,
   profileCaptureInputSchema,
@@ -83,21 +100,31 @@ import {
   knowledgeSnapshot,
   markKnowledgeNode,
   removeKnowledgeEdge,
+  setKnowledgeMastery,
   updateKnowledgeLabel
 } from './store/knowledge'
 import { clearApiKey, encryptionAvailable, hasApiKey, setApiKey } from './keys'
-import { countPromptFiles, promptsTargetDir } from './prompts'
+import { countPromptFiles, promptsTargetDir, resetPrompts } from './prompts'
 import { dbInfo, getDataDir, getDb } from './store/db'
 import {
+  createGoal,
+  goalSnapshot,
+  listActiveGoalSummaries,
+  recordGoalFeedback,
+  updateGoalArea
+} from './store/goals'
+import {
   applyWriteback,
+  completeLesson,
   getLessonWorkspace,
   listTopicSummaries,
-  openLessonSession
+  openLessonSession,
+  setLessonMastery
 } from './store/lessons'
-import { savePlan } from './store/plans'
+import { saveGoalPlan, savePlan } from './store/plans'
 import { applyProfileProposal, profileSnapshot, unverifiedClaims } from './store/profileInterview'
 import { progressOverview, rateMetric } from './store/progress'
-import { countDueReviews, listDueReviews } from './store/reviews'
+import { countDueReviews, listDueReviews, snoozeReview } from './store/reviews'
 import { getSettings, setSettings } from './store/settings'
 
 function message(error: unknown): string {
@@ -208,6 +235,91 @@ export function registerIpc(): void {
     }
   })
 
+  ipcMain.handle(IPC.goalsActive, (_event, input: unknown): GoalSnapshot | null => {
+    const goalId =
+      input === undefined || input === null || input === ''
+        ? undefined
+        : z.string().trim().min(1).max(200).parse(input)
+    return goalSnapshot(getDb(), goalId)
+  })
+
+  ipcMain.handle(IPC.goalsList, (): GoalSummary[] => listActiveGoalSummaries(getDb()))
+
+  ipcMain.handle(IPC.goalsCreate, (_event, input: unknown): GoalSnapshot => {
+    const parsed = goalCreateSchema.parse(input)
+    const goal = createGoal(getDb(), parsed)
+    return goalSnapshot(getDb(), goal.id) as GoalSnapshot
+  })
+
+  ipcMain.handle(IPC.goalsUpdateArea, (_event, input: unknown): GoalSnapshot => {
+    const parsed = goalAreaUpdateSchema.parse(input)
+    const goal = updateGoalArea(getDb(), parsed)
+    return goalSnapshot(getDb(), goal.id) as GoalSnapshot
+  })
+
+  ipcMain.handle(IPC.goalsFeedback, (_event, input: unknown): GoalSnapshot => {
+    const parsed = goalFeedbackSchema.parse(input)
+    const goal = recordGoalFeedback(getDb(), parsed)
+    return goalSnapshot(getDb(), goal.id) as GoalSnapshot
+  })
+
+  ipcMain.handle(
+    IPC.goalsQuestions,
+    async (_event, input: unknown): Promise<GoalIntakeResponse> => {
+      try {
+        const parsed = goalIntakeRequestSchema.parse(input)
+        const intake = await runGoalIntake(getDb(), getSettings(), parsed)
+        return { ok: true, intake }
+      } catch (error) {
+        return { ok: false, error: toAiError(error) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC.goalsGenerateMap,
+    async (_event, input: unknown): Promise<GoalMapResponse> => {
+      try {
+        const parsed = goalMapRequestSchema.parse(input)
+        const map = await runGoalMap(getDb(), getSettings(), parsed)
+        return { ok: true, map }
+      } catch (error) {
+        return { ok: false, error: toAiError(error) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC.goalsPlan,
+    async (_event, input: unknown): Promise<GoalPlanResponse> => {
+      try {
+        const parsed = goalPlanRequestSchema.parse(input)
+        const result = await runGoalPlan(getDb(), getSettings(), parsed)
+        return { ok: true, plan: result.plan, area: result.area }
+      } catch (error) {
+        return { ok: false, error: toAiError(error) }
+      }
+    }
+  )
+
+  ipcMain.handle(IPC.goalsSavePlan, (_event, input: unknown): SavePlanResponse => {
+    try {
+      const parsed = goalPlanSaveSchema.parse(input)
+      const result = saveGoalPlan(getDb(), parsed)
+      return {
+        ok: true,
+        topic: {
+          slug: result.topic.slug,
+          title: result.topic.title,
+          stepCount: result.steps.length
+        },
+        warnings: result.warnings
+      }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+
   ipcMain.handle(IPC.topicsSavePlan, (_event, input: unknown): SavePlanResponse => {
     try {
       const parsed = savePlanSchema.parse(input)
@@ -309,6 +421,31 @@ export function registerIpc(): void {
   )
 
   ipcMain.handle(
+    IPC.lessonsComplete,
+    (_event, input: unknown): LessonCompleteResponse => {
+      try {
+        const sessionId = z.string().min(1).max(120).parse(input)
+        return completeLesson(getDb(), sessionId)
+      } catch (error) {
+        return { ok: false, error: toAiError(error) }
+      }
+    }
+  )
+
+  ipcMain.handle(
+    IPC.lessonsSetMastery,
+    (_event, sessionInput: unknown, stateInput: unknown): LessonCompleteResponse => {
+      try {
+        const sessionId = z.string().min(1).max(120).parse(sessionInput)
+        const state = masteryStateSchema.parse(stateInput)
+        return setLessonMastery(getDb(), sessionId, state)
+      } catch (error) {
+        return { ok: false, error: toAiError(error) }
+      }
+    }
+  )
+
+  ipcMain.handle(
     IPC.lessonsApplyWriteback,
     (_event, input: unknown): ApplyWritebackResult => {
       try {
@@ -342,10 +479,24 @@ export function registerIpc(): void {
     }
   )
 
+  ipcMain.handle(
+    IPC.reviewsSnooze,
+    (_event, nodeInput: unknown, daysInput: unknown): ReviewSnoozeResult => {
+      try {
+        const nodeId = z.string().min(1).max(200).parse(nodeInput)
+        const days = z.number().int().min(1).max(30).default(3).parse(daysInput)
+        return { ok: true, ...snoozeReview(getDb(), nodeId, days) }
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : String(error) }
+      }
+    }
+  )
+
   const knowledgeFiltersSchema = z
     .object({
       topicSlug: z.string().max(120).optional(),
       status: z.string().max(40).optional(),
+      mastery: masteryStateSchema.or(z.literal('all')).optional(),
       search: z.string().max(200).optional(),
       dueOnly: z.boolean().optional()
     })
@@ -394,6 +545,17 @@ export function registerIpc(): void {
         getDb(),
         knowledgeNodeSchema.parse(nodeInput),
         knowledgeMarkSchema.parse(resultInput)
+      )
+    }
+  )
+
+  ipcMain.handle(
+    IPC.knowledgeSetMastery,
+    (_event, nodeInput: unknown, stateInput: unknown): KnowledgeDetail => {
+      return setKnowledgeMastery(
+        getDb(),
+        knowledgeNodeSchema.parse(nodeInput),
+        masteryStateSchema.parse(stateInput)
       )
     }
   )
@@ -651,6 +813,15 @@ export function registerIpc(): void {
       nodeSqlite: nodeSqliteAvailable(),
       promptsDir: promptsTargetDir(),
       promptCount: countPromptFiles()
+    }
+  })
+
+  ipcMain.handle(IPC.appResetPrompts, (): PromptsResetResult => {
+    try {
+      const result = resetPrompts()
+      return { ok: true, count: result.count }
+    } catch (error) {
+      return { ok: false, error: message(error) }
     }
   })
 

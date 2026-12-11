@@ -1,5 +1,7 @@
 import type { Db } from './sqlite'
+import type { Goal, GoalArea } from '../../shared/learning'
 import { getProfile } from './profile'
+import { getGoal, getGoalArea } from './goals'
 import { listNodes, listNodesByIds, nodeStates } from './nodes'
 import { listRecentSummaries } from './sessions'
 import { getTopic, listSteps } from './topics'
@@ -7,6 +9,7 @@ import type { NodeWithState, PlanStep, Profile, Topic } from './types'
 
 export const CONTEXT_BUDGETS = {
   profile: 300,
+  goal: 300,
   topic: 400,
   nodes: 700,
   summaries: 600
@@ -23,6 +26,8 @@ export interface LearnerContext {
   estimatedTokens: number
   sections: ContextSection[]
   profile: Profile
+  goal: Goal | null
+  area: GoalArea | null
   topic: Topic | null
   steps: PlanStep[]
   nodes: NodeWithState[]
@@ -76,6 +81,24 @@ function profileSection(profile: Profile): string {
   return lines.length > 1 ? lines.join('\n') : ''
 }
 
+function goalSection(goal: Goal | null, area: GoalArea | null): string {
+  if (!goal) return ''
+
+  const lines = ['# Goal', `Title: ${goal.title}`, `Scope: ${goal.scope}`]
+  if (goal.description) lines.push(`Description: ${goal.description}`)
+
+  if (area) {
+    lines.push('# Area')
+    lines.push(`Title: ${area.title}`)
+    if (area.why) lines.push(`Why: ${area.why}`)
+    lines.push(`Current level: ${area.currentLevel}`)
+    lines.push(`Target level: ${area.targetLevel}`)
+    lines.push(`Priority: ${area.priority}`)
+  }
+
+  return lines.join('\n')
+}
+
 function topicSection(topic: Topic | null, steps: PlanStep[]): string {
   if (!topic) return ''
 
@@ -99,10 +122,10 @@ function capabilitySection(nodes: NodeWithState[]): string {
   if (nodes.length === 0) return ''
 
   const groups: Array<[string, NodeWithState[]]> = [
-    ['Known', nodes.filter((node) => node.status === 'known')],
-    ['Learning', nodes.filter((node) => node.status === 'learning')],
-    ['Decayed', nodes.filter((node) => node.status === 'decayed')],
-    ['Unknown', nodes.filter((node) => node.status === 'unknown')]
+    ['Proven', nodes.filter((node) => node.masteryState === 'proven')],
+    ['Practiced', nodes.filter((node) => node.masteryState === 'practiced')],
+    ['Seen', nodes.filter((node) => node.masteryState === 'seen')],
+    ['Unknown', nodes.filter((node) => node.masteryState === 'unknown')]
   ]
 
   const lines = ['# Capabilities']
@@ -110,7 +133,7 @@ function capabilitySection(nodes: NodeWithState[]): string {
     if (group.length === 0) continue
     lines.push(`${label}:`)
     for (const node of group) {
-      lines.push(`- ${node.label} (${node.id} · ${node.confidence.toFixed(2)})`)
+      lines.push(`- ${node.label} (${node.id} · ${node.masteryState})`)
     }
   }
 
@@ -126,6 +149,8 @@ export function buildLearnerContext(db: Db, options: ContextOptions = {}): Learn
   const now = options.now ?? new Date()
   const profile = getProfile(db)
   const topic = options.topicSlug ? getTopic(db, options.topicSlug) : null
+  const goal = topic?.goalId ? getGoal(db, topic.goalId) : null
+  const area = topic?.areaId ? getGoalArea(db, topic.areaId) : null
   const steps = topic ? listSteps(db, topic.slug) : []
 
   const nodes = options.nodeIds
@@ -141,6 +166,7 @@ export function buildLearnerContext(db: Db, options: ContextOptions = {}): Learn
 
   const sections: ContextSection[] = [
     { name: 'profile', text: clip(profileSection(profile), CONTEXT_BUDGETS.profile), estimatedTokens: 0 },
+    { name: 'goal', text: clip(goalSection(goal, area), CONTEXT_BUDGETS.goal), estimatedTokens: 0 },
     { name: 'topic', text: clip(topicSection(topic, steps), CONTEXT_BUDGETS.topic), estimatedTokens: 0 },
     { name: 'capabilities', text: clip(capabilitySection(states), CONTEXT_BUDGETS.nodes), estimatedTokens: 0 },
     { name: 'sessions', text: clip(summarySection(summaries), CONTEXT_BUDGETS.summaries), estimatedTokens: 0 }
@@ -160,6 +186,8 @@ export function buildLearnerContext(db: Db, options: ContextOptions = {}): Learn
     estimatedTokens: estimateTokens(text),
     sections,
     profile,
+    goal,
+    area,
     topic,
     steps,
     nodes: states

@@ -4,19 +4,22 @@ import rehypeHighlight from 'rehype-highlight'
 import remarkGfm from 'remark-gfm'
 import type {
   GradePayload,
+  LessonCompleteResult,
   LessonMessage,
   LessonSessionView,
   LessonWorkspace,
+  MasteryState,
   WritebackProposal
 } from '../../shared/learning'
+import { MasteryBadge } from '../components/MasteryBadge'
 import { PlacementDialog } from '../components/PlacementDialog'
 import { Button, inputClass } from '../components/ui'
 import { useUi } from '../lib/ui'
 
-function statusDot(status: string): string {
-  if (status === 'passed') return 'bg-emerald-500'
-  if (status === 'learning') return 'bg-amber-500'
-  if (status === 'skipped') return 'bg-stone-400'
+function masteryDot(state: MasteryState): string {
+  if (state === 'proven') return 'bg-emerald-500'
+  if (state === 'practiced') return 'bg-amber-500'
+  if (state === 'seen') return 'bg-blue-400'
   return 'bg-stone-300'
 }
 
@@ -71,14 +74,10 @@ export default function Learn(): React.JSX.Element {
   const [answer, setAnswer] = useState('')
   const [grading, setGrading] = useState(false)
   const [grade, setGrade] = useState<GradePayload | null>(null)
+  const [completion, setCompletion] = useState<LessonCompleteResult | null>(null)
   const [writeback, setWriteback] = useState<WritebackProposal | null>(null)
   const [writebackApplied, setWritebackApplied] = useState(false)
   const [placementOpen, setPlacementOpen] = useState(false)
-  const [rating, setRating] = useState(0)
-  const [ratingNote, setRatingNote] = useState('')
-  const [ratingSaved, setRatingSaved] = useState(false)
-  const [savingRating, setSavingRating] = useState(false)
-  const [ratingError, setRatingError] = useState<string | null>(null)
 
   const bottomRef = useRef<HTMLDivElement>(null)
   const sessionIdRef = useRef<string | null>(null)
@@ -173,15 +172,12 @@ export default function Learn(): React.JSX.Element {
     setError(null)
     setShowTest(false)
     setGrade(null)
+    setCompletion(null)
     setWriteback(null)
     setWritebackApplied(false)
     setAnswer('')
     setStreaming('')
     setMessages([])
-    setRating(0)
-    setRatingNote('')
-    setRatingSaved(false)
-    setRatingError(null)
 
     try {
       const view = await window.api.lessons.open(slug, nextStepId)
@@ -241,7 +237,7 @@ export default function Learn(): React.JSX.Element {
     }
   }
 
-  async function submitTest(): Promise<void> {
+  async function submitCheck(): Promise<void> {
     if (!session || !answer.trim() || grading) return
 
     setGrading(true)
@@ -253,6 +249,7 @@ export default function Learn(): React.JSX.Element {
         setGrade(result.grade)
         setWriteback(result.writeback)
         setWritebackApplied(false)
+        setCompletion(null)
         void refreshWorkspace()
       } else {
         setError(result.error.message)
@@ -264,23 +261,29 @@ export default function Learn(): React.JSX.Element {
     }
   }
 
-  async function saveRating(): Promise<void> {
-    if (!grade || rating === 0 || savingRating) return
-
-    setSavingRating(true)
-    setRatingError(null)
-
+  async function completeLesson(state: MasteryState = 'seen'): Promise<void> {
+    if (!session) return
+    setBusy(true)
+    setError(null)
     try {
-      const result = await window.api.metrics.rate(grade.metricId, rating, ratingNote)
+      const result =
+        state === 'seen'
+          ? await window.api.lessons.complete(session.sessionId)
+          : await window.api.lessons.setMastery(session.sessionId, state)
+
       if (result.ok) {
-        setRatingSaved(true)
+        setCompletion(result)
+        setGrade(null)
+        setWriteback(null)
+        setShowTest(false)
+        void refreshWorkspace()
       } else {
-        setRatingError(result.error)
+        setError(result.error.message)
       }
     } catch (caught) {
-      setRatingError(caught instanceof Error ? caught.message : String(caught))
+      setError(caught instanceof Error ? caught.message : String(caught))
     } finally {
-      setSavingRating(false)
+      setBusy(false)
     }
   }
 
@@ -302,6 +305,22 @@ export default function Learn(): React.JSX.Element {
       (step) => step.id !== stepId && step.status !== 'passed' && step.status !== 'skipped'
     ) ?? null
   const progress = workspace?.progress ?? { passed: 0, total: 0 }
+  const masteryCounts = workspace?.masteryCounts ?? {
+    unknown: 0,
+    seen: 0,
+    practiced: 0,
+    proven: 0
+  }
+  const currentMastery =
+    completion?.masteryState ?? grade?.masteryState ?? currentStep?.masteryState ?? 'unknown'
+  const stepStatusLabel =
+    currentStep?.status === 'passed'
+      ? 'Covered'
+      : currentStep?.status === 'learning'
+        ? 'In progress'
+        : currentStep?.status === 'skipped'
+          ? 'Skipped'
+          : 'Not started'
   const proposals =
     (writeback?.profileUpdates.length ?? 0) +
     (writeback?.suggestedNodes.length ?? 0) +
@@ -310,9 +329,9 @@ export default function Learn(): React.JSX.Element {
   if (!slug) {
     return (
       <div className="mx-auto max-w-2xl py-10">
-        <h1 className="font-serif text-3xl text-ink">Choose a topic first</h1>
+        <h1 className="font-serif text-3xl text-ink">Choose a lesson first</h1>
         <p className="mt-2 text-sm text-muted">
-          Open one of your topics on Home, or start a new one.
+          Start from your map on Home, or open one of your existing lessons.
         </p>
         <Button className="mt-5" variant="primary" onClick={() => setRoute('home')}>
           Back to Home
@@ -357,9 +376,13 @@ export default function Learn(): React.JSX.Element {
             {workspace?.topic.title ?? 'Lesson'}
           </h1>
         </div>
-        <div className="flex items-center gap-3">
-          <p className="text-sm text-muted">
-            {progress.passed} of {progress.total} steps passed
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
+          <p>
+            {progress.passed} of {progress.total} covered
+          </p>
+          <p className="text-xs">
+            {masteryCounts.proven} proven · {masteryCounts.practiced} practiced ·{' '}
+            {masteryCounts.seen} seen
           </p>
           <Button
             type="button"
@@ -372,7 +395,7 @@ export default function Learn(): React.JSX.Element {
         </div>
       </header>
 
-      <div className="grid flex-1 gap-4 lg:min-h-0 lg:grid-cols-[210px_minmax(0,1fr)_300px]">
+      <div className="grid flex-1 gap-4 lg:min-h-0 lg:grid-cols-[210px_minmax(0,1fr)_320px]">
         <aside className="min-h-0 space-y-1 overflow-y-auto rounded-2xl border border-line bg-white/50 p-2">
           {workspace?.steps.map((step) => (
             <button
@@ -387,13 +410,15 @@ export default function Learn(): React.JSX.Element {
                   : 'text-stone-700 hover:bg-sand/70 disabled:opacity-50'
               }`}
             >
-              <span className={`h-2 w-2 shrink-0 rounded-full ${statusDot(step.status)}`} />
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${masteryDot(step.masteryState)}`}
+              />
               <span className="min-w-0 flex-1">
                 <span className="line-clamp-2 block text-xs font-medium leading-snug">
                   {step.title}
                 </span>
-                <span className="block text-[10px] opacity-70">
-                  Step {step.position + 1} · {step.status}
+                <span className="block text-[10px] capitalize opacity-70">
+                  {step.masteryState === 'unknown' ? 'not started' : step.masteryState}
                 </span>
               </span>
             </button>
@@ -452,7 +477,7 @@ export default function Learn(): React.JSX.Element {
                     void send()
                   }
                 }}
-                placeholder="Ask a question, or say you are ready for the test."
+                placeholder="Ask a question, or say you are ready to finish."
                 className={`${inputClass} resize-none`}
               />
               <Button
@@ -480,36 +505,60 @@ export default function Learn(): React.JSX.Element {
             <p className="mt-2 text-sm font-medium leading-snug text-ink">
               {currentStep?.title ?? '—'}
             </p>
-            <p className="mt-1 break-all font-mono text-[10px] text-muted">
-              {currentStep?.capabilityId ?? ''}
-            </p>
             <div className="mt-3 flex items-center gap-2 text-xs text-muted">
-              <span className={`h-2 w-2 rounded-full ${statusDot(currentStep?.status ?? 'pending')}`} />
-              {currentStep?.status ?? 'pending'}
+              <MasteryBadge state={currentMastery} />
+              <span>{stepStatusLabel}</span>
             </div>
           </div>
 
           {!grade ? (
             <div className="rounded-2xl border border-line bg-white/60 p-4">
-              <p className="text-sm font-medium text-ink">Ready to prove it?</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted">
-                The test is short. Answer from memory; the tutor grades against the rubric.
-              </p>
+              {completion ? (
+                <div data-testid="lesson-complete">
+                  <p className="text-sm font-medium text-ink">Lesson covered.</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    Recorded as <strong className="capitalize">{completion.masteryState}</strong>
+                    {completion.masteryState === 'seen'
+                      ? '. It will be used as context, not skipped.'
+                      : '. It can be skipped in future lessons.'}
+                  </p>
 
-              {!showTest ? (
-                <Button
-                  type="button"
-                  variant="primary"
-                  data-testid="lesson-test"
-                  disabled={busy || !session || messages.length === 0}
-                  onClick={() => setShowTest(true)}
-                  className="mt-3 w-full"
-                >
-                  Test me
-                </Button>
-              ) : (
-                <div className="mt-3">
-                  <p className="text-sm leading-relaxed text-ink">{currentStep?.test.prompt}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {nextStep ? (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        data-testid="lesson-continue"
+                        onClick={() => void openStep(nextStep.id)}
+                      >
+                        Next: {nextStep.title}
+                      </Button>
+                    ) : (
+                      <Button type="button" variant="primary" onClick={() => setRoute('home')}>
+                        Back to map
+                      </Button>
+                    )}
+                    {completion.masteryState === 'seen' ? (
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          setCompletion(null)
+                          setShowTest(true)
+                        }}
+                      >
+                        Check it instead
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              ) : showTest ? (
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+                    Optional check
+                  </p>
+                  <p className="mt-2 text-sm leading-relaxed text-ink">
+                    {currentStep?.test.prompt}
+                  </p>
                   <textarea
                     data-testid="lesson-answer"
                     rows={5}
@@ -524,7 +573,7 @@ export default function Learn(): React.JSX.Element {
                       variant="primary"
                       data-testid="lesson-submit-test"
                       disabled={!answer.trim() || grading}
-                      onClick={() => void submitTest()}
+                      onClick={() => void submitCheck()}
                     >
                       {grading ? 'Checking…' : 'Submit answer'}
                     </Button>
@@ -538,6 +587,62 @@ export default function Learn(): React.JSX.Element {
                       Cancel
                     </Button>
                   </div>
+                  <button
+                    type="button"
+                    className="mt-3 text-xs text-stone-500 underline hover:text-ink"
+                    onClick={() => void completeLesson('seen')}
+                  >
+                    Skip the check and mark as seen
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  <p className="text-sm font-medium text-ink">Finish this lesson</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    Checking is optional. Mark it as seen and keep moving, or show yourself that it
+                    stuck.
+                  </p>
+
+                  <div className="mt-3 grid gap-2">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      data-testid="lesson-mark-seen"
+                      disabled={busy || !session || messages.length === 0}
+                      onClick={() => void completeLesson('seen')}
+                    >
+                      Mark as seen and continue
+                    </Button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        type="button"
+                        disabled={busy || !session || messages.length === 0}
+                        onClick={() => void completeLesson('practiced')}
+                      >
+                        Practiced
+                      </Button>
+                      <Button
+                        type="button"
+                        disabled={busy || !session || messages.length === 0}
+                        onClick={() => void completeLesson('proven')}
+                      >
+                        Proven
+                      </Button>
+                    </div>
+                  </div>
+                  <p className="mt-2 text-[11px] leading-relaxed text-muted">
+                    Proven means the tutor will skip it in future lessons. Use it when you could
+                    explain or use this without notes.
+                  </p>
+                  <Button
+                    type="button"
+                    data-testid="lesson-test"
+                    disabled={busy || !session || messages.length === 0}
+                    onClick={() => setShowTest(true)}
+                    className="mt-3 w-full"
+                  >
+                    Check my understanding
+                  </Button>
                 </div>
               )}
             </div>
@@ -546,13 +651,16 @@ export default function Learn(): React.JSX.Element {
               data-testid="lesson-result"
               className={`rounded-2xl border p-4 ${resultTone(grade.result)}`}
             >
-              <p className="text-[11px] font-semibold uppercase tracking-[0.12em]">
-                {grade.result === 'pass'
-                  ? 'Passed'
-                  : grade.result === 'partial'
-                    ? 'Partial'
-                    : 'Not yet'}
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em]">
+                  {grade.result === 'pass'
+                    ? 'Passed'
+                    : grade.result === 'partial'
+                      ? 'Partly there'
+                      : 'Not yet'}
+                </p>
+                <MasteryBadge state={grade.masteryState} />
+              </div>
               <p className="mt-2 text-sm leading-relaxed text-stone-800">{grade.feedback}</p>
 
               {grade.missedPoints.length > 0 ? (
@@ -565,60 +673,7 @@ export default function Learn(): React.JSX.Element {
 
               {grade.result === 'pass' ? (
                 <div className="mt-4">
-                  <p className="text-sm font-medium">Step complete.</p>
-
-                  {!ratingSaved ? (
-                    <div className="mt-3 rounded-xl border border-line bg-white/70 p-3">
-                      <p className="text-xs font-medium text-ink">How was this session?</p>
-                      <p className="mt-0.5 text-[11px] text-muted">
-                        Compared with just asking a chatbot.
-                      </p>
-                      <div className="mt-2 flex gap-1">
-                        {[1, 2, 3, 4, 5].map((value) => (
-                          <button
-                            key={value}
-                            type="button"
-                            data-testid={`rating-${value}`}
-                            aria-label={`${value} out of 5`}
-                            onClick={() => setRating(value)}
-                            className={`flex h-8 w-8 items-center justify-center rounded-lg border text-xs font-medium transition ${
-                              rating === value
-                                ? 'border-accent bg-accent text-white'
-                                : 'border-line bg-white text-stone-600 hover:bg-sand'
-                            }`}
-                          >
-                            {value}
-                          </button>
-                        ))}
-                      </div>
-                      <textarea
-                        data-testid="rating-note"
-                        rows={2}
-                        value={ratingNote}
-                        onChange={(event) => setRatingNote(event.target.value)}
-                        placeholder="Optional: what was better or worse than a plain chat?"
-                        className={`${inputClass} mt-2 resize-y`}
-                      />
-                      <div className="mt-2 flex flex-wrap items-center gap-2">
-                        <Button
-                          type="button"
-                          data-testid="rating-save"
-                          disabled={rating === 0 || savingRating}
-                          onClick={() => void saveRating()}
-                        >
-                          {savingRating ? 'Saving…' : 'Save rating'}
-                        </Button>
-                        {ratingError ? (
-                          <span className="text-xs text-red-700">{ratingError}</span>
-                        ) : null}
-                      </div>
-                    </div>
-                  ) : (
-                    <p data-testid="rating-saved" className="mt-3 text-xs text-emerald-700">
-                      Rating saved.
-                    </p>
-                  )}
-
+                  <p className="text-sm font-medium">Step covered.</p>
                   {nextStep ? (
                     <Button
                       type="button"
@@ -636,7 +691,7 @@ export default function Learn(): React.JSX.Element {
                       onClick={() => setRoute('home')}
                       className="mt-3 w-full"
                     >
-                      Topic complete
+                      Back to map
                     </Button>
                   )}
                 </div>

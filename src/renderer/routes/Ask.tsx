@@ -131,7 +131,7 @@ export default function Ask(): React.JSX.Element {
       <PageHeader
         eyebrow="Ask"
         title="Ask anything"
-        description="A direct answer, no plan and no test. What you ask about is added to your knowledge graph as explored, not as known."
+        description="A direct answer, no plan and no test. What you ask about is added to your knowledge graph as seen, not as known."
       >
         <Button type="button" data-testid="ask-new" disabled={busy || messages.length === 0} onClick={newChat}>
           New chat
@@ -143,7 +143,7 @@ export default function Ask(): React.JSX.Element {
           <p className="font-serif text-2xl text-ink">A direct answer, without the lesson machinery.</p>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
             Ask what you want. Cairn answers, lets you keep asking, and quietly records the
-            territory as an explored topic in your graph.
+            territory as a seen topic in your graph.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {[
@@ -235,7 +235,7 @@ export default function Ask(): React.JSX.Element {
           className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-900"
         >
           <span>
-            Added to your knowledge graph as explored:{' '}
+            Added to your knowledge graph as seen:{' '}
             {added.map((item) => item.label).join(' · ')}
           </span>
           <Button

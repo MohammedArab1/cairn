@@ -10,7 +10,7 @@ import { openDatabaseAt } from '../src/main/store/sqlite'
 import { tempDir, testDb } from './helpers'
 
 describe('migrations', () => {
-  it('creates schema version 3 with ten tables', () => {
+  it('creates schema version 6 with fourteen tables', () => {
     const db = testDb()
     const version = db.prepare('PRAGMA user_version').get() as { user_version: number }
     const tables = db
@@ -19,15 +19,15 @@ describe('migrations', () => {
       )
       .get() as { count: number }
 
-    expect(version.user_version).toBe(3)
-    expect(tables.count).toBe(10)
+    expect(version.user_version).toBe(6)
+    expect(tables.count).toBe(14)
   })
 
   it('is idempotent', () => {
     const db = testDb()
     const result = runMigrations(db, migrations)
-    expect(result.from).toBe(3)
-    expect(result.to).toBe(3)
+    expect(result.from).toBe(6)
+    expect(result.to).toBe(6)
     expect(listNodes(db)).toHaveLength(0)
   })
 

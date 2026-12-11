@@ -1,8 +1,27 @@
 # Cairn
 
-A private tutor with memory. Desktop app for macOS and Windows.
+A private learning navigator with memory. Desktop app for macOS and Windows.
 
-The app asks a few calibration questions, builds a small plan of testable steps, teaches one step at a time, tests at the end of each step, records the result as evidence, and schedules reviews. Over time it builds a personal knowledge graph used to skip what you already know and suggest what comes next. A Profile interview seeds that graph from your background and automatically checks the strongest claims before treating them as evidence. A Quick Ask screen answers one-off questions without a plan or test, and files the territory into the graph as explored.
+Cairn starts from a goal, not a topic. The app takes one sentence, asks a few AI-generated questions with options, and proposes a map of the areas that goal requires. The learner corrects the map: **enough**, **go deeper**, or **set aside**. It then compares the map with what the learner has seen, practiced, or proven, and teaches the next gap in a short path.
+
+Multiple goals stay active. The Home screen has a switcher, so a career goal and a focused cryptography goal can live side by side.
+
+Checks are optional. A lesson can be marked as **seen** and the learner keeps moving. If they want to test themselves, an optional check records **practiced** or **proven**. Proven capabilities can be skipped in future lessons; seen ones are used as context, not as proof.
+
+Over time the goal map and the capability map grow together. A gentle review queue keeps practiced and proven items fresh, and Quick Ask answers one-off questions without a plan or a test.
+
+## How it works
+
+1. Name a goal in one sentence.
+2. The AI asks 3–5 short questions with options. Answer with taps, not long text.
+3. The AI proposes a goal map: 3–9 areas with current level, target level, and priority.
+4. Mark areas **enough**, **go deeper**, or **not interested**.
+5. Start the next gap as a 2–8 lesson path.
+6. Finish a lesson as **seen**, or take the optional check for **practiced** / **proven**.
+7. The map updates. The next gap is recommended. Nothing is repeated.
+8. Add more goals whenever you want; use the Home switcher to move between them.
+
+Artifact import (resume, GitHub, portfolio) is planned but not in this version.
 
 ## Stack
 
@@ -26,7 +45,7 @@ Useful scripts:
 | `npm run dev` | Start the app with hot reload |
 | `npm run build` | Typecheck and build main, preload, renderer |
 | `npm run smoke` | Build, then run the main-process doctor and exit |
-| `npm run smoke:flow` | Full mock-AI flow in a temporary data folder |
+| `npm run smoke:flow` | Full mock-AI goal flow in a temporary data folder |
 | `npm run pack:mac` | Build an unsigned `.app` in `dist/` |
 | `npm run dist:mac` | Build an unsigned `.dmg` in `dist/` |
 | `npm run dist:win` | Build a Windows `.exe` on Windows |
@@ -42,7 +61,7 @@ Everything lives in the OS application-support folder:
 <userData>/exports/              JSON/CSV exports
 ```
 
-The API key is stored with the OS keychain through Electron `safeStorage`, never in the database or settings.
+The database stores goals, goal areas, mastery state, lessons, evidence, reviews, and the learner profile. The API key is stored with the OS keychain through Electron `safeStorage`, never in the database or settings.
 
 ## Provider
 
@@ -54,3 +73,8 @@ The default provider is OpenCode Go:
 - `x-opencode-session` is stable per conversation
 
 Any OpenAI-compatible endpoint works by changing the base URL in Settings.
+
+## Product documents
+
+- `PRODUCT.md` — the product brief: problem, goal map, mastery model, next experiments.
+- `PLAN.md` — the original v0.1 build plan, kept as a historical record.

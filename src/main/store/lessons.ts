@@ -2,13 +2,16 @@ import { randomUUID } from 'crypto'
 import type {
   ApplyWritebackInput,
   ApplyWritebackResult,
+  LessonCompleteResult,
   LessonMessage,
   LessonSessionView,
   LessonStep,
   LessonWorkspace,
+  MasteryState,
   TopicSummary
 } from '../../shared/learning'
-import { addEvidence, addNodes, listNodes } from './nodes'
+import { addEvidence, addNodes, getNode, listNodes } from './nodes'
+import { resultToMastery, setMasteryState } from './mastery'
 import { recordMetric } from './metrics'
 import { getProfile, updateProfile } from './profile'
 import { createSession, endSession, getSession, listMessages } from './sessions'
@@ -16,13 +19,15 @@ import type { Db } from './sqlite'
 import { getTopic, listSteps, updateStepStatus } from './topics'
 import type { EvidenceResult, Message, PlanStep } from './types'
 
-function toLessonStep(step: PlanStep): LessonStep {
+function toLessonStep(db: Db, step: PlanStep): LessonStep {
+  const node = step.capabilityId ? getNode(db, step.capabilityId) : null
   return {
     id: step.id,
     position: step.position,
     title: step.title,
     capabilityId: step.capabilityId,
     status: step.status,
+    masteryState: node?.masteryState ?? 'unknown',
     test: step.test
   }
 }
@@ -41,6 +46,8 @@ interface SummaryRow {
   title: string
   status: string
   created_at: string
+  goal_id: string | null
+  area_id: string | null
   step_count: number
   passed_count: number | null
   active_step_id: string | null
@@ -54,6 +61,8 @@ export function listTopicSummaries(db: Db): TopicSummary[] {
          t.title,
          t.status,
          t.created_at,
+         t.goal_id,
+         t.area_id,
          COUNT(s.id) AS step_count,
          SUM(CASE WHEN s.status = 'passed' THEN 1 ELSE 0 END) AS passed_count,
          (
@@ -76,7 +85,9 @@ export function listTopicSummaries(db: Db): TopicSummary[] {
     stepCount: Number(row.step_count),
     passedCount: Number(row.passed_count ?? 0),
     activeStepId: row.active_step_id,
-    createdAt: row.created_at
+    createdAt: row.created_at,
+    goalId: row.goal_id ?? null,
+    areaId: row.area_id ?? null
   }))
 }
 
@@ -84,8 +95,15 @@ export function getLessonWorkspace(db: Db, slug: string): LessonWorkspace | null
   const topic = getTopic(db, slug)
   if (!topic) return null
 
-  const steps = listSteps(db, slug).map(toLessonStep)
+  const steps = listSteps(db, slug).map((step) => toLessonStep(db, step))
   const active = steps.find((step) => step.status === 'pending' || step.status === 'learning')
+  const counts: Record<MasteryState, number> = {
+    unknown: 0,
+    seen: 0,
+    practiced: 0,
+    proven: 0
+  }
+  for (const step of steps) counts[step.masteryState] += 1
 
   return {
     topic: { slug: topic.slug, title: topic.title },
@@ -94,7 +112,8 @@ export function getLessonWorkspace(db: Db, slug: string): LessonWorkspace | null
     progress: {
       passed: steps.filter((step) => step.status === 'passed').length,
       total: steps.length
-    }
+    },
+    masteryCounts: counts
   }
 }
 
@@ -131,7 +150,7 @@ export function openLessonSession(db: Db, slug: string, stepId: string): LessonS
   return {
     sessionId: session.id,
     topic: { slug: topic.slug, title: topic.title },
-    step: toLessonStep(step),
+    step: toLessonStep(db, step),
     messages: listMessages(db, session.id, 100).map(toLessonMessage)
   }
 }
@@ -150,13 +169,14 @@ export interface RecordGradeInput {
 export function recordLessonGrade(
   db: Db,
   input: RecordGradeInput
-): { firstAttempt: boolean; stepStatus: string; metricId: number } {
+): { firstAttempt: boolean; stepStatus: string; masteryState: MasteryState; metricId: number } {
   const prior = db
     .prepare("SELECT COUNT(*) AS count FROM evidence WHERE node_id = ? AND kind = 'lesson'")
     .get(input.capabilityId) as { count: number }
 
   const firstAttempt = Number(prior.count) === 0
   const stepStatus = input.result === 'pass' ? 'passed' : 'learning'
+  const masteryState = resultToMastery(input.result)
 
   addEvidence(db, {
     nodeId: input.capabilityId,
@@ -164,6 +184,15 @@ export function recordLessonGrade(
     result: input.result,
     note: input.evidenceNote,
     sessionId: input.sessionId
+  })
+
+  setMasteryState(db, {
+    nodeId: input.capabilityId,
+    state: masteryState,
+    source: 'lesson-check',
+    note: input.evidenceNote,
+    sessionId: input.sessionId,
+    schedule: false
   })
 
   updateStepStatus(db, input.stepId, stepStatus)
@@ -181,7 +210,87 @@ export function recordLessonGrade(
     })
   }
 
-  return { firstAttempt, stepStatus, metricId: metric.id }
+  return { firstAttempt, stepStatus, masteryState, metricId: metric.id }
+}
+
+function lessonGradeContext(
+  db: Db,
+  sessionId: string
+): { session: ReturnType<typeof getSession>; step: PlanStep; nodeId: string } {
+  const session = getSession(db, sessionId)
+  if (!session) throw new Error('Lesson session not found.')
+
+  const step = listSteps(db, session.topicSlug).find((item) => item.id === session.stepId)
+  if (!step) throw new Error('Lesson step not found.')
+  if (!step.capabilityId) throw new Error('This step has no capability to record.')
+
+  const node = getNode(db, step.capabilityId)
+  if (!node) throw new Error('This capability no longer exists.')
+
+  return { session, step, nodeId: step.capabilityId }
+}
+
+function finishLesson(
+  db: Db,
+  sessionId: string,
+  state: MasteryState,
+  note: string
+): LessonCompleteResult {
+  const context = lessonGradeContext(db, sessionId)
+  if (!context.session) throw new Error('Lesson session not found.')
+
+  const current = getNode(db, context.nodeId)
+  const effective =
+    state === 'seen' && (current?.masteryState === 'practiced' || current?.masteryState === 'proven')
+      ? current.masteryState
+      : state
+
+  const result = setMasteryState(db, {
+    nodeId: context.nodeId,
+    state: effective,
+    source: 'lesson',
+    note,
+    sessionId,
+    schedule: true
+  })
+
+  updateStepStatus(db, context.step.id, 'passed')
+
+  if (!context.session.endedAt) {
+    endSession(db, sessionId, {
+      summary: `${state === 'seen' ? 'Covered' : 'Marked'} “${context.step.title}”.`
+    })
+  }
+
+  return {
+    ok: true,
+    stepStatus: 'passed',
+    masteryState: effective,
+    areaLevel: result.areaLevel as LessonCompleteResult['areaLevel']
+  }
+}
+
+export function completeLesson(
+  db: Db,
+  sessionId: string,
+  state: MasteryState = 'seen'
+): LessonCompleteResult {
+  return finishLesson(
+    db,
+    sessionId,
+    state,
+    state === 'seen'
+      ? 'Lesson completed without a check'
+      : `Marked ${state} after the lesson`
+  )
+}
+
+export function setLessonMastery(
+  db: Db,
+  sessionId: string,
+  state: MasteryState
+): LessonCompleteResult {
+  return finishLesson(db, sessionId, state, `Learner marked ${state} after the lesson`)
 }
 
 export function applyWriteback(db: Db, input: ApplyWritebackInput): ApplyWritebackResult {

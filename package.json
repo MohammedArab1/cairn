@@ -1,7 +1,7 @@
 {
   "name": "cairn",
   "version": "0.1.0",
-  "description": "A private tutor with memory",
+  "description": "A private learning navigator with memory",
   "main": "./out/main/index.js",
   "author": "",
   "license": "MIT",

@@ -22,6 +22,17 @@ const api: Api = {
     intake: (topic: string) => ipcRenderer.invoke(IPC.aiIntake, topic),
     plan: (input) => ipcRenderer.invoke(IPC.aiPlan, input)
   },
+  goals: {
+    list: () => ipcRenderer.invoke(IPC.goalsList),
+    active: (goalId?: string) => ipcRenderer.invoke(IPC.goalsActive, goalId),
+    create: (input) => ipcRenderer.invoke(IPC.goalsCreate, input),
+    updateArea: (input) => ipcRenderer.invoke(IPC.goalsUpdateArea, input),
+    feedback: (input) => ipcRenderer.invoke(IPC.goalsFeedback, input),
+    questions: (input) => ipcRenderer.invoke(IPC.goalsQuestions, input),
+    generateMap: (input) => ipcRenderer.invoke(IPC.goalsGenerateMap, input),
+    plan: (input) => ipcRenderer.invoke(IPC.goalsPlan, input),
+    savePlan: (input) => ipcRenderer.invoke(IPC.goalsSavePlan, input)
+  },
   topics: {
     list: () => ipcRenderer.invoke(IPC.topicsList),
     savePlan: (input) => ipcRenderer.invoke(IPC.topicsSavePlan, input)
@@ -30,7 +41,9 @@ const api: Api = {
     due: () => ipcRenderer.invoke(IPC.reviewsDue),
     count: () => ipcRenderer.invoke(IPC.reviewsCount),
     grade: (nodeId: string, answer: string) =>
-      ipcRenderer.invoke(IPC.reviewsGrade, nodeId, answer)
+      ipcRenderer.invoke(IPC.reviewsGrade, nodeId, answer),
+    snooze: (nodeId: string, days?: number) =>
+      ipcRenderer.invoke(IPC.reviewsSnooze, nodeId, days)
   },
   knowledge: {
     count: () => ipcRenderer.invoke(IPC.knowledgeCount),
@@ -40,6 +53,8 @@ const api: Api = {
       ipcRenderer.invoke(IPC.knowledgeUpdateLabel, nodeId, label),
     mark: (nodeId: string, result) =>
       ipcRenderer.invoke(IPC.knowledgeMark, nodeId, result),
+    setMastery: (nodeId: string, state) =>
+      ipcRenderer.invoke(IPC.knowledgeSetMastery, nodeId, state),
     addNode: (input) => ipcRenderer.invoke(IPC.knowledgeAddNode, input),
     addEdge: (fromId: string, toId: string, kind) =>
       ipcRenderer.invoke(IPC.knowledgeAddEdge, fromId, toId, kind),
@@ -101,6 +116,10 @@ const api: Api = {
       ipcRenderer.invoke(IPC.lessonsSend, sessionId, content),
     grade: (sessionId: string, answer: string) =>
       ipcRenderer.invoke(IPC.lessonsGrade, sessionId, answer),
+    complete: (sessionId: string) =>
+      ipcRenderer.invoke(IPC.lessonsComplete, sessionId),
+    setMastery: (sessionId: string, state) =>
+      ipcRenderer.invoke(IPC.lessonsSetMastery, sessionId, state),
     applyWriteback: (input) => ipcRenderer.invoke(IPC.lessonsApplyWriteback, input),
     onDelta: (callback) => {
       const listener = (_event: IpcRendererEvent, payload: LessonDeltaEvent): void =>
@@ -111,6 +130,7 @@ const api: Api = {
   },
   app: {
     info: () => ipcRenderer.invoke(IPC.appInfo),
+    resetPrompts: () => ipcRenderer.invoke(IPC.appResetPrompts),
     openDataFolder: () => ipcRenderer.invoke(IPC.appOpenDataFolder)
   }
 }

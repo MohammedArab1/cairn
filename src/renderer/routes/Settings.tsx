@@ -206,6 +206,34 @@ export default function Settings(): React.JSX.Element {
     }
   }
 
+  async function resetTeachingPrompts(): Promise<void> {
+    if (
+      !window.confirm(
+        'Replace the editable prompt files with the shipped defaults? Your prompt edits will be lost.'
+      )
+    ) {
+      return
+    }
+
+    setDataStatus({ kind: 'busy', message: 'Resetting prompts…' })
+    setDataPath(null)
+
+    try {
+      const result = await window.api.app.resetPrompts()
+      if (result.ok) {
+        setDataStatus({ kind: 'ok', message: `Prompt files reset (${result.count}).` })
+        setInfo(await window.api.app.info())
+      } else {
+        setDataStatus({ kind: 'error', message: result.error })
+      }
+    } catch (caught) {
+      setDataStatus({
+        kind: 'error',
+        message: caught instanceof Error ? caught.message : String(caught)
+      })
+    }
+  }
+
   return (
     <div>
       <PageHeader
@@ -513,7 +541,7 @@ export default function Settings(): React.JSX.Element {
                       'Resetting…',
                       'Reset. The app is restarting…',
                       () => window.api.data.reset(),
-                      'Reset all learning data? This deletes topics, evidence, and prompt edits. The API key, exports, and backups are kept.'
+                      'Reset all learning data? This deletes goals, areas, lessons, evidence, and prompt edits. The API key, exports, and backups are kept.'
                     )
                   }
                 >
@@ -533,7 +561,14 @@ export default function Settings(): React.JSX.Element {
               <Button type="button" onClick={() => void window.api.app.openDataFolder()}>
                 Open data folder
               </Button>
+              <Button type="button" onClick={() => void resetTeachingPrompts()}>
+                Reset teaching prompts
+              </Button>
             </div>
+            <p className="text-xs leading-relaxed text-muted">
+              Prompt files are copied once and keep your edits. Use this after an app update if the
+              old lesson wording persists. It replaces them with the shipped defaults.
+            </p>
           </Section>
 
           <Section title="About" description="Versions and platform.">

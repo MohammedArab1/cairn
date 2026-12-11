@@ -7,6 +7,7 @@ import type {
   KnowledgeFilters,
   KnowledgeNodeView,
   KnowledgeSnapshot,
+  MasteryState,
   TopicRef
 } from '../../shared/learning'
 import {
@@ -25,6 +26,7 @@ import {
   removeEdge,
   updateNodeLabel
 } from './nodes'
+import { listMasteryEvents, resultToMastery, setMasteryState } from './mastery'
 import type { Db } from './sqlite'
 import { findStepByCapability, listTopics } from './topics'
 import type { EvidenceResult, KnowledgeNode } from './types'
@@ -84,6 +86,7 @@ export function knowledgeSnapshot(
         topicSlug: node.topicSlug,
         topicTitle: topics.get(node.topicSlug) ?? node.topicSlug,
         status: state?.status ?? 'unknown',
+        masteryState: node.masteryState,
         confidence: state?.confidence ?? 0,
         lastResult: node.lastResult,
         lastTestedAt: node.lastTestedAt,
@@ -108,6 +111,13 @@ export function knowledgeSnapshot(
       }
 
       if (filters.dueOnly && !node.due) return false
+      if (
+        filters.mastery &&
+        filters.mastery !== 'all' &&
+        node.masteryState !== filters.mastery
+      ) {
+        return false
+      }
       if (search && !`${node.label} ${node.id}`.toLowerCase().includes(search)) return false
       return true
     })
@@ -156,6 +166,7 @@ export function knowledgeDetail(
   return {
     node: view,
     evidence,
+    masteryEvents: listMasteryEvents(db, nodeId),
     prereqs: edgeViews(db, getPrereqs(db, nodeId), 'prereq'),
     related: edgeViews(db, getRelated(db, nodeId), 'related'),
     question:
@@ -189,6 +200,31 @@ export function markKnowledgeNode(
     kind: 'self-report',
     result,
     note: 'Manual mark from the Knowledge page'
+  })
+
+  setMasteryState(db, {
+    nodeId,
+    state: resultToMastery(result),
+    source: 'self-report',
+    note: 'Manual mark from the Knowledge page',
+    schedule: false
+  })
+
+  return knowledgeDetail(db, nodeId) as KnowledgeDetail
+}
+
+export function setKnowledgeMastery(
+  db: Db,
+  nodeId: string,
+  state: MasteryState
+): KnowledgeDetail {
+  if (!getNode(db, nodeId)) throw new Error('Capability not found.')
+
+  setMasteryState(db, {
+    nodeId,
+    state,
+    source: 'self-report',
+    note: 'Manual state change from the Knowledge page'
   })
 
   return knowledgeDetail(db, nodeId) as KnowledgeDetail

@@ -2,16 +2,30 @@ import type {
   AddKnowledgeNodeInput,
   ApplyWritebackInput,
   ApplyWritebackResult,
+  GoalAreaUpdateInput,
+  GoalCreateInput,
+  GoalFeedbackInput,
+  GoalIntakeRequest,
+  GoalIntakeResponse,
+  GoalMapRequest,
+  GoalMapResponse,
+  GoalPlanRequest,
+  GoalPlanResponse,
+  GoalPlanSaveInput,
+  GoalSnapshot,
+  GoalSummary,
   IntakeResponse,
   KnowledgeDetail,
   KnowledgeFilters,
   KnowledgeSnapshot,
+  LessonCompleteResponse,
   LessonDeltaEvent,
   LessonGradeResult,
   LessonMessageResult,
   LessonSendResult,
   LessonSessionView,
   LessonWorkspace,
+  MasteryState,
   PlacementAnswerResult,
   PlacementStartResult,
   PlacementStopResult,
@@ -37,6 +51,7 @@ import type {
   RecommendResult,
   ReviewGradeResult,
   ReviewQueue,
+  ReviewSnoozeResult,
   SavePlanInput,
   SavePlanResponse,
   TopicSummary
@@ -113,6 +128,8 @@ export interface SaveResult {
 
 export type DataActionResult = { ok: true; path?: string } | { ok: false; error: string }
 
+export type PromptsResetResult = { ok: true; count: number } | { ok: false; error: string }
+
 export type MetricsRateResult = { ok: true } | { ok: false; error: string }
 
 export interface Api {
@@ -133,6 +150,17 @@ export interface Api {
     intake(topic: string): Promise<IntakeResponse>
     plan(input: PlanRequest): Promise<PlanResponse>
   }
+  goals: {
+    list(): Promise<GoalSummary[]>
+    active(goalId?: string): Promise<GoalSnapshot | null>
+    create(input: GoalCreateInput): Promise<GoalSnapshot>
+    updateArea(input: GoalAreaUpdateInput): Promise<GoalSnapshot>
+    feedback(input: GoalFeedbackInput): Promise<GoalSnapshot>
+    questions(input: GoalIntakeRequest): Promise<GoalIntakeResponse>
+    generateMap(input: GoalMapRequest): Promise<GoalMapResponse>
+    plan(input: GoalPlanRequest): Promise<GoalPlanResponse>
+    savePlan(input: GoalPlanSaveInput): Promise<SavePlanResponse>
+  }
   topics: {
     list(): Promise<TopicSummary[]>
     savePlan(input: SavePlanInput): Promise<SavePlanResponse>
@@ -143,6 +171,8 @@ export interface Api {
     begin(sessionId: string): Promise<LessonMessageResult>
     send(sessionId: string, content: string): Promise<LessonSendResult>
     grade(sessionId: string, answer: string): Promise<LessonGradeResult>
+    complete(sessionId: string): Promise<LessonCompleteResponse>
+    setMastery(sessionId: string, state: MasteryState): Promise<LessonCompleteResponse>
     applyWriteback(input: ApplyWritebackInput): Promise<ApplyWritebackResult>
     onDelta(callback: (event: LessonDeltaEvent) => void): () => void
   }
@@ -150,6 +180,7 @@ export interface Api {
     due(): Promise<ReviewQueue>
     count(): Promise<number>
     grade(nodeId: string, answer: string): Promise<ReviewGradeResult>
+    snooze(nodeId: string, days?: number): Promise<ReviewSnoozeResult>
   }
   knowledge: {
     count(): Promise<number>
@@ -157,6 +188,7 @@ export interface Api {
     detail(nodeId: string): Promise<KnowledgeDetail | null>
     updateLabel(nodeId: string, label: string): Promise<KnowledgeDetail>
     mark(nodeId: string, result: 'pass' | 'partial' | 'fail'): Promise<KnowledgeDetail>
+    setMastery(nodeId: string, state: MasteryState): Promise<KnowledgeDetail>
     addNode(input: AddKnowledgeNodeInput): Promise<KnowledgeDetail>
     addEdge(
       fromId: string,
@@ -208,6 +240,7 @@ export interface Api {
   }
   app: {
     info(): Promise<AppInfo>
+    resetPrompts(): Promise<PromptsResetResult>
     openDataFolder(): Promise<void>
   }
 }

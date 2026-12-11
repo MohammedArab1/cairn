@@ -40,8 +40,8 @@ export default function Plan(): React.JSX.Element {
           className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-6"
         >
           <p className="text-sm leading-relaxed text-stone-700">
-            The topic, capabilities, and tests are now in the database. The lesson loop arrives in
-            Phase 3.
+            The topic, capabilities, and checks are now in the database. Open the lesson screen to
+            start.
           </p>
 
           {saveWarnings.length > 0 ? (

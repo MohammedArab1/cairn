@@ -10,12 +10,13 @@ import {
   type SimulationLinkDatum,
   type SimulationNodeDatum
 } from 'd3-force'
-import type { GraphEdge, KnowledgeNodeView } from '../../shared/learning'
+import type { GraphEdge, KnowledgeNodeView, MasteryState } from '../../shared/learning'
 
 interface GraphNode extends SimulationNodeDatum {
   id: string
   label: string
   status: string
+  masteryState: MasteryState
   due: boolean
   dependents: number
 }
@@ -25,11 +26,10 @@ interface GraphLink extends SimulationLinkDatum<GraphNode> {
 }
 
 function nodeColor(node: GraphNode): string {
-  if (node.status === 'decayed') return '#dc2626'
-  if (node.due) return '#2563eb'
-  if (node.status === 'known') return '#059669'
-  if (node.status === 'learning') return '#d97706'
-  return '#a8a29e'
+  if (node.masteryState === 'proven') return '#059669'
+  if (node.masteryState === 'practiced') return '#d97706'
+  if (node.masteryState === 'seen') return '#78716c'
+  return '#d6d3d1'
 }
 
 function nodeRadius(node: GraphNode): number {
@@ -97,6 +97,7 @@ export function GraphCanvas({
       id: node.id,
       label: node.label,
       status: node.status,
+      masteryState: node.masteryState,
       due: node.due,
       dependents: node.dependentCount
     }))
@@ -141,7 +142,7 @@ export function GraphCanvas({
         context.fillStyle = nodeColor(node)
         context.fill()
         context.lineWidth = selected ? 3 : 1.5
-        context.strokeStyle = selected ? '#1c1917' : '#faf8f4'
+        context.strokeStyle = node.due ? '#2563eb' : selected ? '#1c1917' : '#faf8f4'
         context.stroke()
 
         if (selected) {

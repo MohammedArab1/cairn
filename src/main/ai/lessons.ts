@@ -225,7 +225,6 @@ async function proposeWriteback(
     schema: writebackResultSchema,
     maxTokens: 2000,
     mock: () => ({
-      evidence: [],
       profileUpdates: [],
       suggestedNodes: [],
       planAdjustments: []
@@ -331,6 +330,7 @@ export async function gradeLesson(
       evidenceNote: grade.evidenceNote,
       firstAttempt: recorded.firstAttempt,
       stepStatus: recorded.stepStatus,
+      masteryState: recorded.masteryState,
       metricId: recorded.metricId
     },
     writeback

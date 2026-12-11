@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type {
+  GoalArea,
   ImpliedDepth,
   IntakeResult,
   PlanResult,
@@ -11,6 +12,8 @@ export const CUSTOM_DESTINATION_ID = 'custom'
 
 export type Route =
   | 'home'
+  | 'goal-setup'
+  | 'goal-plan'
   | 'profile'
   | 'ask'
   | 'intake'
@@ -38,12 +41,21 @@ interface UiState {
   savedTopic: SavedTopic | null
   saveWarnings: string[]
   activeTopicSlug: string
+  activeGoalId: string
+  activeAreaId: string
+  goalPlan: PlanResult | null
+  goalPlanArea: GoalArea | null
+  goalPlanTitle: string
   dueCount: number
 
   setRoute: (route: Route) => void
   setDueCount: (count: number) => void
+  setActiveGoal: (goalId: string) => void
   startTopic: (topic: string) => void
   openTopic: (slug: string) => void
+  startGoalLesson: (goalId: string, areaId: string, title: string) => void
+  setGoalPlan: (plan: PlanResult, area: GoalArea) => void
+  clearGoalPlan: () => void
   setIntake: (intake: IntakeResult) => void
   setAssumption: (assumption: string) => void
   setAssumptionConfirmed: (confirmed: boolean) => void
@@ -73,7 +85,12 @@ const initialFlow = {
   brief: null,
   savedTopic: null,
   saveWarnings: [],
-  activeTopicSlug: ''
+  activeTopicSlug: '',
+  activeGoalId: '',
+  activeAreaId: '',
+  goalPlan: null,
+  goalPlanArea: null,
+  goalPlanTitle: ''
 }
 
 export const useUi = create<UiState>((set) => ({
@@ -85,9 +102,26 @@ export const useUi = create<UiState>((set) => ({
 
   setDueCount: (dueCount) => set({ dueCount }),
 
+  setActiveGoal: (activeGoalId) => set({ activeGoalId }),
+
   startTopic: (topic) => set({ ...initialFlow, topic, intakeTopic: topic, route: 'intake' }),
 
   openTopic: (activeTopicSlug) => set({ activeTopicSlug, route: 'learn' }),
+
+  startGoalLesson: (activeGoalId, activeAreaId, goalPlanTitle) =>
+    set({
+      activeGoalId,
+      activeAreaId,
+      goalPlanTitle,
+      goalPlan: null,
+      goalPlanArea: null,
+      route: 'goal-plan'
+    }),
+
+  setGoalPlan: (goalPlan, goalPlanArea) => set({ goalPlan, goalPlanArea }),
+
+  clearGoalPlan: () =>
+    set({ goalPlan: null, goalPlanArea: null, goalPlanTitle: '', activeAreaId: '' }),
 
   setIntake: (intake) =>
     set({

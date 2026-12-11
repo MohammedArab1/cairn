@@ -11,6 +11,9 @@ export const PROMPT_FILES = [
   'profile-verify',
   'intake',
   'plan',
+  'goal-intake',
+  'goal-map',
+  'goal-plan',
   'teach',
   'grade',
   'diagnose',
@@ -48,6 +51,20 @@ export function countPromptFiles(): number {
   } catch {
     return 0
   }
+}
+
+export function resetPrompts(): { dir: string; count: number } {
+  const source = promptsSourceDir()
+  const target = promptsTargetDir()
+  mkdirSync(target, { recursive: true })
+
+  for (const name of PROMPT_FILES) {
+    const from = join(source, `${name}.md`)
+    const to = join(target, `${name}.md`)
+    if (existsSync(from)) copyFileSync(from, to)
+  }
+
+  return { dir: target, count: countPromptFiles() }
 }
 
 export function readPromptFile(name: string): string {

@@ -9,6 +9,9 @@ import { formatIssues } from './schemas'
 export type ActionName =
   | 'intake'
   | 'plan'
+  | 'goal-intake'
+  | 'goal-map'
+  | 'goal-plan'
   | 'grade'
   | 'writeback'
   | 'diagnose'
@@ -40,7 +43,15 @@ export async function runJsonAction<T>(options: {
 }): Promise<T> {
   if (options.provider.kind === 'mock') {
     await new Promise((resolve) => setTimeout(resolve, 350))
-    return options.mock()
+    const parsed = options.schema.safeParse(options.mock())
+    if (!parsed.success) {
+      throw new AiActionError(
+        'invalid_shape',
+        'The mock fixture does not match the action schema.',
+        formatIssues(parsed.error)
+      )
+    }
+    return parsed.data
   }
 
   const messages: ChatMessage[] = [

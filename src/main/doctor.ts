@@ -1,6 +1,7 @@
 import { app } from 'electron'
 import { runIntake, runPlan } from './ai/actions'
 import { createProvider } from './ai/factory'
+import { runGoalIntake, runGoalMap } from './ai/goals'
 import { encryptionAvailable, hasApiKey } from './keys'
 import { countPromptFiles, promptsTargetDir } from './prompts'
 import { dbInfo, getDataDir, getDb } from './store/db'
@@ -94,6 +95,30 @@ export async function runDoctor(): Promise<void> {
     }
   } catch (error) {
     report.actions = {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error)
+    }
+  }
+
+  try {
+    const mockSettings = { ...settings, provider: 'mock' as const }
+    const goal = 'I want to become a senior web developer and make better architecture decisions'
+    const intake = await runGoalIntake(getDb(), mockSettings, { goal })
+    const answers = intake.questions.map((question) => ({
+      questionId: question.id,
+      question: question.text,
+      answers: [question.options[0]]
+    }))
+    const map = await runGoalMap(getDb(), mockSettings, { goal, answers })
+    report.goalMap = {
+      ok: true,
+      title: map.goalTitle,
+      questions: intake.questions.length,
+      areas: map.areas.length,
+      firstArea: map.areas[0]?.title ?? null
+    }
+  } catch (error) {
+    report.goalMap = {
       ok: false,
       error: error instanceof Error ? error.message : String(error)
     }

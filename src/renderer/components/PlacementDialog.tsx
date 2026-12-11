@@ -166,8 +166,8 @@ export function PlacementDialog({
               </p>
               <p className="mt-2 text-sm leading-relaxed text-stone-700">
                 {summary.assessed} question{summary.assessed === 1 ? '' : 's'} answered.
-                Passing a question marks the matching step as passed and records placement evidence
-                against the capability.
+                Passing marks the matching step as covered and records placement evidence.
+                Partial answers become practiced; failed answers stay seen.
               </p>
 
               {summary.known.length > 0 ? (

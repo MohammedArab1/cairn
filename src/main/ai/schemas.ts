@@ -1,5 +1,19 @@
 import { z } from 'zod'
-import type { IntakeResult, PlanResult, PlanCapability, TopicBrief } from '../../shared/learning'
+import type {
+  GoalAreaUpdateInput,
+  GoalCreateInput,
+  GoalFeedbackInput,
+  GoalIntakeRequest,
+  GoalIntakeResult,
+  GoalMapRequest,
+  GoalMapResult,
+  GoalPlanRequest,
+  GoalPlanSaveInput,
+  IntakeResult,
+  PlanResult,
+  PlanCapability,
+  TopicBrief
+} from '../../shared/learning'
 import type { PlanRequest, SavePlanInput } from '../../shared/learning'
 import type {
   ProfileApplyInput,
@@ -14,11 +28,21 @@ const identifier = z
   .trim()
   .min(1)
   .max(120)
-  .regex(
-    /^[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*$/,
-    'Use lowercase letters, digits, dots, and hyphens only.'
+  .transform((value) =>
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9.-]+/g, '-')
+      .replace(/^[.-]+|[.-]+$/g, '')
   )
-  .transform((value) => value.toLowerCase())
+  .pipe(
+    z
+      .string()
+      .min(1)
+      .regex(
+        /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/,
+        'Use lowercase letters, digits, dots, and hyphens only.'
+      )
+  )
 
 export const destinationOptionSchema = z.object({
   id: z.string().trim().min(1).max(40),
@@ -113,17 +137,6 @@ export const gradeResultSchema = z.object({
 })
 
 export const writebackResultSchema = z.object({
-  evidence: z
-    .array(
-      z.object({
-        nodeId: identifier,
-        kind: z.enum(['self-report', 'placement', 'lesson', 'review']),
-        result: z.enum(['pass', 'partial', 'fail']),
-        note: z.string().trim().max(300).optional()
-      })
-    )
-    .max(20)
-    .default([]),
   profileUpdates: z
     .array(
       z.object({
@@ -362,3 +375,116 @@ export function formatIssues(error: z.ZodError): string {
     .map((issue) => `${issue.path.join('.') || 'root'}: ${issue.message}`)
     .join('; ')
 }
+
+export const masteryStateSchema = z.enum(['unknown', 'seen', 'practiced', 'proven'])
+
+export const goalLevelSchema = z.enum(['none', 'aware', 'working', 'deep'])
+export const goalTargetLevelSchema = z.enum(['aware', 'working', 'deep'])
+export const goalPrioritySchema = z.enum(['low', 'medium', 'high'])
+export const goalScopeSchema = z.enum(['focused', 'broad'])
+export const goalAreaStatusSchema = z.enum(['active', 'enough', 'ignored'])
+
+export const goalMapAreaSchema = z.object({
+  id: identifier,
+  title: z.string().trim().min(3).max(120),
+  why: z.string().trim().min(3).max(300),
+  targetLevel: goalTargetLevelSchema,
+  currentLevel: goalLevelSchema,
+  priority: goalPrioritySchema
+})
+
+export const goalMapResultSchema: z.ZodType<GoalMapResult> = z.object({
+  goalTitle: z.string().trim().min(2).max(160),
+  scope: goalScopeSchema,
+  areas: z.array(goalMapAreaSchema).min(3).max(9),
+  assumptions: z.string().trim().max(500).default('')
+})
+
+const goalAnswerSchema = z.object({
+  questionId: z.string().trim().min(1).max(40),
+  question: z.string().trim().min(1).max(240),
+  answers: z.array(z.string().trim().min(1).max(240)).min(1).max(8)
+})
+
+export const goalMapRequestSchema: z.ZodType<GoalMapRequest> = z.object({
+  goal: z.string().trim().min(3).max(500),
+  answers: z.array(goalAnswerSchema).min(1).max(8)
+})
+
+export const goalIntakeQuestionSchema = z.object({
+  id: z.string().trim().min(1).max(40),
+  text: z.string().trim().min(5).max(240),
+  kind: z.enum(['single', 'multi']),
+  options: z.array(z.string().trim().min(1).max(120)).min(2).max(6)
+})
+
+export const goalIntakeResultSchema: z.ZodType<GoalIntakeResult> = z.object({
+  goalTitle: z.string().trim().min(2).max(160),
+  scope: goalScopeSchema,
+  questions: z.array(goalIntakeQuestionSchema).min(3).max(5),
+  assumptions: z.string().trim().max(500).default('')
+})
+
+export const goalIntakeRequestSchema: z.ZodType<GoalIntakeRequest> = z.object({
+  goal: z.string().trim().min(3).max(500)
+})
+
+export const goalCreateSchema: z.ZodType<GoalCreateInput> = z.object({
+  title: z.string().trim().min(2).max(160),
+  description: z.string().trim().max(500).default(''),
+  scope: goalScopeSchema,
+  areas: z.array(goalMapAreaSchema).min(1).max(9)
+})
+
+export const goalAreaUpdateSchema: z.ZodType<GoalAreaUpdateInput> = z.object({
+  areaId: z.string().trim().min(1).max(200),
+  patch: z
+    .object({
+      title: z.string().trim().min(3).max(120).optional(),
+      why: z.string().trim().max(300).optional(),
+      targetLevel: goalTargetLevelSchema.optional(),
+      currentLevel: goalLevelSchema.optional(),
+      priority: goalPrioritySchema.optional(),
+      status: goalAreaStatusSchema.optional()
+    })
+    .default({})
+})
+
+export const goalFeedbackSchema: z.ZodType<GoalFeedbackInput> = z.object({
+  goalId: z.string().trim().min(1).max(200),
+  areaId: z.string().trim().min(1).max(200),
+  action: z.enum(['enough', 'deeper', 'ignore', 'wrong', 'accept', 'skip']),
+  note: z.string().trim().max(500).optional()
+})
+
+export const goalPlanRequestSchema: z.ZodType<GoalPlanRequest> = z.object({
+  goalId: z.string().trim().min(1).max(200),
+  areaId: z.string().trim().min(1).max(200),
+  sessionMinutes: z.number().int().min(5).max(240).optional()
+})
+
+export const goalPlanResultSchema = z
+  .object({
+    steps: z.array(planStepSchema).min(2).max(8)
+  })
+  .superRefine((value, context) => {
+    const seen = new Set<string>()
+    value.steps.forEach((step, index) => {
+      if (seen.has(step.capability.id)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['steps', index, 'capability', 'id'],
+          message: `Duplicate capability id: ${step.capability.id}`
+        })
+      }
+      seen.add(step.capability.id)
+    })
+  })
+
+export const goalPlanSaveSchema: z.ZodType<GoalPlanSaveInput> = z.object({
+  goalId: z.string().trim().min(1).max(200),
+  areaId: z.string().trim().min(1).max(200),
+  title: z.string().trim().min(2).max(160),
+  steps: z.array(planStepSchema).min(1).max(8),
+  sessionMinutes: z.number().int().min(5).max(240).optional()
+})

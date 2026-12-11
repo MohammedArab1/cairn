@@ -1,14 +1,11 @@
 # Writeback
 
-Input: the session summary, the step, and the test result.
+Input: the session summary, the step, the goal area, and the check result.
 
 Return JSON only:
 
 ```json
 {
-  "evidence": [
-    { "nodeId": "topic.capability-slug", "kind": "lesson", "result": "pass", "note": "short factual note" }
-  ],
   "profileUpdates": [
     { "field": "preferences.explanationStyle", "value": "examples-first", "reason": "short reason" }
   ],
@@ -23,8 +20,7 @@ Return JSON only:
 
 Rules:
 
-- Add evidence only for things the learner actually demonstrated in this session.
-- Never add evidence for a capability that was only mentioned or explained.
+- Do not propose evidence. The check step already records it.
 - `profileUpdates` are suggestions; keep them rare and specific.
 - `suggestedNodes` must connect to existing nodes with prereqs or related edges.
 - `planAdjustments` may only `skip`, `reorder`, or `add`. Never delete evidence.

@@ -2,28 +2,30 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type {
   KnowledgeDetail as KnowledgeDetailData,
   KnowledgeNodeView,
-  KnowledgeSnapshot
+  KnowledgeSnapshot,
+  MasteryState
 } from '../../shared/learning'
 import { GraphCanvas } from '../components/GraphCanvas'
 import { KnowledgeDetail } from '../components/KnowledgeDetail'
+import { MasteryBadge } from '../components/MasteryBadge'
 import { PageHeader } from '../components/PageHeader'
 import { Portal } from '../components/Portal'
-import { StatusBadge } from '../components/StatusBadge'
 import { Button, inputClass } from '../components/ui'
 import { useUi } from '../lib/ui'
 
 function dueText(node: KnowledgeNodeView): string {
-  if (node.due) return 'Due now'
+  if (node.due) return 'Ready'
   if (!node.nextReviewAt) return '—'
   const date = new Date(node.nextReviewAt)
   if (!Number.isFinite(date.getTime())) return '—'
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
-function confidenceTone(value: number): string {
-  if (value >= 0.7) return 'bg-emerald-500'
-  if (value >= 0.25) return 'bg-amber-500'
-  return 'bg-stone-400'
+const MASTERY_RANK: Record<MasteryState, number> = {
+  proven: 3,
+  practiced: 2,
+  seen: 1,
+  unknown: 0
 }
 
 export default function Knowledge(): React.JSX.Element {
@@ -33,8 +35,8 @@ export default function Knowledge(): React.JSX.Element {
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [topic, setTopic] = useState('all')
-  const [status, setStatus] = useState('all')
-  const [sort, setSort] = useState<'label' | 'confidence' | 'due'>('label')
+  const [mastery, setMastery] = useState<'all' | MasteryState>('all')
+  const [sort, setSort] = useState<'label' | 'mastery' | 'due'>('label')
   const [view, setView] = useState<'list' | 'graph'>('list')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [detail, setDetail] = useState<KnowledgeDetailData | null>(null)
@@ -83,7 +85,7 @@ export default function Knowledge(): React.JSX.Element {
           const result = await window.api.knowledge.list({
             search: search.trim() || undefined,
             topicSlug: topic === 'all' ? undefined : topic,
-            status: status === 'all' ? undefined : status
+            mastery: mastery === 'all' ? undefined : mastery
           })
           if (cancelled) return
           setSnapshot(result)
@@ -107,13 +109,18 @@ export default function Knowledge(): React.JSX.Element {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [search, topic, status, setDueCount])
+  }, [search, topic, mastery, setDueCount])
 
   const nodes = useMemo(() => {
     const list = [...(snapshot?.nodes ?? [])]
     if (sort === 'label') list.sort((a, b) => a.label.localeCompare(b.label))
-    else if (sort === 'confidence') list.sort((a, b) => b.confidence - a.confidence)
-    else {
+    else if (sort === 'mastery') {
+      list.sort(
+        (a, b) =>
+          MASTERY_RANK[b.masteryState] - MASTERY_RANK[a.masteryState] ||
+          a.label.localeCompare(b.label)
+      )
+    } else {
       list.sort((a, b) =>
         (a.nextReviewAt ?? '9999-12-31').localeCompare(b.nextReviewAt ?? '9999-12-31')
       )
@@ -128,7 +135,7 @@ export default function Knowledge(): React.JSX.Element {
     const result = await window.api.knowledge.list({
       search: search.trim() || undefined,
       topicSlug: topic === 'all' ? undefined : topic,
-      status: status === 'all' ? undefined : status
+      mastery: mastery === 'all' ? undefined : mastery
     })
     setSnapshot(result)
     try {
@@ -205,8 +212,8 @@ export default function Knowledge(): React.JSX.Element {
     <div>
       <PageHeader
         eyebrow="Knowledge"
-        title="Your knowledge"
-        description="Every capability with the evidence behind it. The list is the primary view; the graph is a second look."
+        title="What you can do"
+        description="Seen, practiced, or proven. The list is the primary view; the graph is a second look."
       />
 
       <div className="flex flex-wrap items-end gap-3">
@@ -239,18 +246,17 @@ export default function Knowledge(): React.JSX.Element {
         </label>
 
         <label>
-          <span className="text-[11px] uppercase tracking-[0.12em] text-muted">Status</span>
+          <span className="text-[11px] uppercase tracking-[0.12em] text-muted">Mastery</span>
           <select
-            value={status}
-            onChange={(event) => setStatus(event.target.value)}
+            value={mastery}
+            onChange={(event) => setMastery(event.target.value as 'all' | MasteryState)}
             className={`${inputClass} mt-1`}
           >
             <option value="all">All</option>
-            <option value="known">Known</option>
-            <option value="learning">Learning</option>
-            <option value="unknown">Unknown</option>
-            <option value="decayed">Decayed</option>
-            <option value="due">Due</option>
+            <option value="proven">Proven</option>
+            <option value="practiced">Practiced</option>
+            <option value="seen">Seen</option>
+            <option value="unknown">Not started</option>
           </select>
         </label>
 
@@ -258,13 +264,11 @@ export default function Knowledge(): React.JSX.Element {
           <span className="text-[11px] uppercase tracking-[0.12em] text-muted">Sort</span>
           <select
             value={sort}
-            onChange={(event) =>
-              setSort(event.target.value as 'label' | 'confidence' | 'due')
-            }
+            onChange={(event) => setSort(event.target.value as 'label' | 'mastery' | 'due')}
             className={`${inputClass} mt-1`}
           >
             <option value="label">Label</option>
-            <option value="confidence">Confidence</option>
+            <option value="mastery">Mastery</option>
             <option value="due">Next review</option>
           </select>
         </label>
@@ -315,7 +319,7 @@ export default function Knowledge(): React.JSX.Element {
 
       {!loading && error ? (
         <div className="mt-6 rounded-2xl border border-red-200 bg-red-50/70 p-6">
-          <p className="font-medium text-red-800">Could not load the knowledge graph.</p>
+          <p className="font-medium text-red-800">Could not load the knowledge list.</p>
           <p className="mt-2 text-sm text-stone-700">{error}</p>
         </div>
       ) : null}
@@ -325,7 +329,8 @@ export default function Knowledge(): React.JSX.Element {
           <div className="mt-6 rounded-2xl border border-dashed border-line bg-white/40 p-10 text-center">
             <p className="font-serif text-xl text-ink">Nothing here yet</p>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
-              Finish a lesson, or add a capability by hand, and it will appear here.
+              Finish a lesson, mark something as seen, or add a capability by hand, and it will
+              appear here.
             </p>
           </div>
         ) : (
@@ -334,10 +339,9 @@ export default function Knowledge(): React.JSX.Element {
               <thead className="bg-sand/50 text-[10px] uppercase tracking-[0.12em] text-muted">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Capability</th>
-                  <th className="px-3 py-3 font-semibold">Status</th>
-                  <th className="px-3 py-3 font-semibold">Confidence</th>
-                  <th className="px-3 py-3 font-semibold">Evidence</th>
-                  <th className="px-3 py-3 font-semibold">Due</th>
+                  <th className="px-3 py-3 font-semibold">Mastery</th>
+                  <th className="px-3 py-3 font-semibold">Checks</th>
+                  <th className="px-3 py-3 font-semibold">Review</th>
                 </tr>
               </thead>
               <tbody>
@@ -350,25 +354,10 @@ export default function Knowledge(): React.JSX.Element {
                   >
                     <td className="max-w-[560px] px-4 py-3">
                       <p className="truncate font-medium text-ink">{node.label}</p>
-                      <p className="mt-0.5 truncate text-[10px] text-muted">
-                        {node.topicTitle} · <span className="font-mono">{node.id}</span>
-                      </p>
+                      <p className="mt-0.5 truncate text-[10px] text-muted">{node.topicTitle}</p>
                     </td>
                     <td className="px-3 py-3">
-                      <StatusBadge status={node.status} due={node.due} />
-                    </td>
-                    <td className="px-3 py-3">
-                      <div className="flex items-center gap-2">
-                        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-sand">
-                          <div
-                            className={`h-full rounded-full ${confidenceTone(node.confidence)}`}
-                            style={{ width: `${Math.round(node.confidence * 100)}%` }}
-                          />
-                        </div>
-                        <span className="text-xs text-muted">
-                          {Math.round(node.confidence * 100)}%
-                        </span>
-                      </div>
+                      <MasteryBadge state={node.masteryState} />
                     </td>
                     <td className="px-3 py-3 text-xs text-stone-600">{node.evidenceCount}</td>
                     <td
@@ -391,11 +380,11 @@ export default function Knowledge(): React.JSX.Element {
           <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-2 text-[11px] text-muted">
             <div className="flex flex-wrap items-center gap-4">
               {[
-                ['Known', 'bg-emerald-500'],
-                ['Learning', 'bg-amber-500'],
-                ['Due', 'bg-blue-500'],
-                ['Decayed', 'bg-red-500'],
-                ['Unknown', 'bg-stone-400']
+                ['Proven', 'bg-emerald-500'],
+                ['Practiced', 'bg-amber-500'],
+                ['Seen', 'bg-stone-400'],
+                ['Not started', 'bg-stone-300'],
+                ['Ready for review', 'bg-blue-500']
               ].map(([label, color]) => (
                 <span key={label} className="inline-flex items-center gap-1.5">
                   <span className={`h-2 w-2 rounded-full ${color}`} />

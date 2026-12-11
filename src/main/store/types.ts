@@ -1,4 +1,4 @@
-import type { TopicBrief } from '../../shared/learning'
+import type { MasteryState, TopicBrief } from '../../shared/learning'
 
 export type EvidenceKind = 'self-report' | 'placement' | 'lesson' | 'review'
 export type EvidenceResult = 'pass' | 'partial' | 'fail'
@@ -19,6 +19,8 @@ export interface KnowledgeNode {
   intervalDays: number
   ease: number
   lastResult: EvidenceResult | null
+  masteryState: MasteryState
+  masteryUpdatedAt: string | null
 }
 
 export interface NodeWithState extends KnowledgeNode {
@@ -98,6 +100,8 @@ export interface Topic {
   sessionMinutes: number | null
   status: string
   brief: TopicBrief | null
+  goalId: string | null
+  areaId: string | null
   createdAt: string
 }
 
@@ -110,6 +114,8 @@ export interface NewTopic {
   sessionMinutes?: number | null
   status?: string
   brief?: TopicBrief | null
+  goalId?: string | null
+  areaId?: string | null
   createdAt?: string
 }
 

@@ -1,5 +1,6 @@
 import type { PlacementCandidateView } from '../../shared/learning'
 import { addEvidence, getNode, listNodes } from './nodes'
+import { resultToMastery, setMasteryState } from './mastery'
 import type { Db } from './sqlite'
 import { findStepByCapability, getTopic, listSteps, updateStepStatus } from './topics'
 import type { EvidenceResult } from './types'
@@ -61,6 +62,14 @@ export function applyPlacementEvidence(
     kind: 'placement',
     result,
     note
+  })
+
+  setMasteryState(db, {
+    nodeId,
+    state: resultToMastery(result),
+    source: 'placement',
+    note,
+    schedule: false
   })
 
   const steps = db

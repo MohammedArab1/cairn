@@ -3,11 +3,12 @@ import type {
   KnowledgeDetail as KnowledgeDetailData,
   KnowledgeEdgeView,
   KnowledgeNodeView,
+  MasteryState,
   ReviewGradePayload
 } from '../../shared/learning'
+import { MasteryBadge } from './MasteryBadge'
 import { Portal } from './Portal'
 import { Button, inputClass } from './ui'
-import { StatusBadge } from './StatusBadge'
 
 function formatDate(value: string | null): string {
   if (!value) return '—'
@@ -94,12 +95,12 @@ export function KnowledgeDetail({
     }
   }
 
-  async function mark(result: 'pass' | 'partial' | 'fail'): Promise<void> {
+  async function mark(state: MasteryState): Promise<void> {
     if (!detail) return
     setMarking(true)
     setError(null)
     try {
-      await window.api.knowledge.mark(detail.node.id, result)
+      await window.api.knowledge.setMastery(detail.node.id, state)
       await onChanged()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught))
@@ -224,10 +225,10 @@ export function KnowledgeDetail({
             <p className="break-all font-mono text-[10px] text-muted">{detail.node.id}</p>
             <h2 className="mt-1 font-serif text-2xl leading-snug text-ink">{detail.node.label}</h2>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <StatusBadge status={detail.node.status} due={detail.node.due} />
-              <span className="text-xs text-muted">
-                {Math.round(detail.node.confidence * 100)}% confidence
-              </span>
+              <MasteryBadge state={detail.node.masteryState} />
+              {detail.node.due ? (
+                <span className="text-xs font-medium text-blue-700">Ready for review</span>
+              ) : null}
               <span className="text-xs text-muted">· {detail.node.topicTitle}</span>
             </div>
           </div>
@@ -250,10 +251,6 @@ export function KnowledgeDetail({
                 <dd className="mt-0.5 text-ink">
                   {detail.node.intervalDays} day{detail.node.intervalDays === 1 ? '' : 's'}
                 </dd>
-              </div>
-              <div>
-                <dt className="text-muted">Ease</dt>
-                <dd className="mt-0.5 text-ink">{detail.node.ease.toFixed(2)}</dd>
               </div>
             </dl>
           </div>
@@ -282,35 +279,38 @@ export function KnowledgeDetail({
           </div>
 
           <div>
-            <p className="text-[13px] font-medium text-ink">Mark it</p>
+            <p className="text-[13px] font-medium text-ink">Mastery</p>
             <p className="mt-0.5 text-xs text-muted">
-              A self-report is recorded as evidence, not as proof.
+              Your own assessment. The tutor trusts it. Proven means it will be skipped in future
+              lessons.
             </p>
             <div className="mt-2 flex flex-wrap gap-2">
               <Button
                 type="button"
-                data-testid="mark-known"
+                data-testid="mark-seen"
+                variant={detail.node.masteryState === 'seen' ? 'primary' : 'secondary'}
                 disabled={marking}
-                onClick={() => void mark('pass')}
+                onClick={() => void mark('seen')}
               >
-                I know this
+                Seen
               </Button>
               <Button
                 type="button"
-                data-testid="mark-partial"
+                data-testid="mark-practiced"
+                variant={detail.node.masteryState === 'practiced' ? 'primary' : 'secondary'}
                 disabled={marking}
-                onClick={() => void mark('partial')}
+                onClick={() => void mark('practiced')}
               >
-                Shaky
+                Practiced
               </Button>
               <Button
                 type="button"
-                data-testid="mark-fail"
-                variant="danger"
+                data-testid="mark-proven"
+                variant={detail.node.masteryState === 'proven' ? 'primary' : 'secondary'}
                 disabled={marking}
-                onClick={() => void mark('fail')}
+                onClick={() => void mark('proven')}
               >
-                Not yet
+                Proven
               </Button>
             </div>
           </div>
@@ -387,6 +387,33 @@ export function KnowledgeDetail({
                     </div>
                     <p className="mt-1 text-xs text-stone-600">
                       {item.kind}
+                      {item.note ? ` · ${item.note}` : ''}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div>
+            <p className="text-[13px] font-medium text-ink">Mastery history</p>
+            <div className="mt-2 space-y-2">
+              {detail.masteryEvents.length === 0 ? (
+                <p className="text-xs text-muted">No mastery changes yet.</p>
+              ) : (
+                detail.masteryEvents.map((item) => (
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-line bg-white/60 px-3 py-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <MasteryBadge state={item.state} />
+                      <span className="text-[10px] text-muted">
+                        {formatDateTime(item.createdAt)}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-stone-600">
+                      {item.source}
                       {item.note ? ` · ${item.note}` : ''}
                     </p>
                   </div>

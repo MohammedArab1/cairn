@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import type { ReviewGradePayload, ReviewItem, ReviewQueue } from '../../shared/learning'
+import { MasteryBadge } from '../components/MasteryBadge'
 import { PageHeader } from '../components/PageHeader'
 import { Button, inputClass } from '../components/ui'
 import { useUi } from '../lib/ui'
 
 function dueLabel(item: ReviewItem): string {
-  if (item.overdueDays <= 0) return 'Due today'
-  return `Overdue by ${item.overdueDays} day${item.overdueDays === 1 ? '' : 's'}`
+  if (item.overdueDays <= 0) return 'Ready now'
+  if (item.overdueDays === 1) return 'Waiting one day'
+  return `Waiting ${item.overdueDays} days`
 }
 
 function formatDate(iso: string): string {
@@ -32,6 +34,7 @@ export default function Review(): React.JSX.Element {
   const [answer, setAnswer] = useState('')
   const [grading, setGrading] = useState(false)
   const [result, setResult] = useState<ReviewGradePayload | null>(null)
+  const [snoozingId, setSnoozingId] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -66,6 +69,21 @@ export default function Review(): React.JSX.Element {
     const due = await window.api.reviews.due()
     setQueue(due)
     setDueCount(due.count)
+  }
+
+  async function snooze(item: ReviewItem): Promise<void> {
+    if (!window.api || snoozingId) return
+    setSnoozingId(item.nodeId)
+    setError(null)
+    try {
+      const response = await window.api.reviews.snooze(item.nodeId, 3)
+      if (!response.ok) setError(response.error)
+      await refreshQueue()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught))
+    } finally {
+      setSnoozingId(null)
+    }
   }
 
   function start(item: ReviewItem): void {
@@ -209,8 +227,8 @@ export default function Review(): React.JSX.Element {
     <div>
       <PageHeader
         eyebrow="Review"
-        title="Review what is due"
-        description="Old tests come back on a schedule. Answer first; the tutor grades against the same rubric."
+        title="Keep it fresh"
+        description="A gentle refresher for things you practiced or proved. Answer first; the tutor checks against the same rubric. You can always say not now."
       />
 
       {loading ? (
@@ -231,9 +249,10 @@ export default function Review(): React.JSX.Element {
 
       {!loading && !error && queue && queue.items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line bg-white/40 p-10 text-center">
-          <p className="font-serif text-xl text-ink">All caught up</p>
+          <p className="font-serif text-xl text-ink">Nothing needs a refresh</p>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted">
-            Nothing is due. Finish a lesson and the first review will be scheduled automatically.
+            When something is practiced or proven, it can come back here for a gentle check. Seen
+            lessons do not appear here.
           </p>
         </div>
       ) : null}
@@ -255,25 +274,32 @@ export default function Review(): React.JSX.Element {
                     className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-white/60 px-5 py-4"
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-ink">{item.label}</p>
-                      <p
-                        className={`mt-1 text-xs ${
-                          item.overdueDays > 0 ? 'text-red-700' : 'text-muted'
-                        }`}
-                      >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-medium text-ink">{item.label}</p>
+                        <MasteryBadge state={item.masteryState} />
+                      </div>
+                      <p className="mt-1 text-xs text-muted">
                         {dueLabel(item)} · every {item.intervalDays} day
-                        {item.intervalDays === 1 ? '' : 's'} · confidence{' '}
-                        {item.confidence.toFixed(2)}
+                        {item.intervalDays === 1 ? '' : 's'}
                       </p>
                     </div>
-                    <Button
-                      type="button"
-                      variant="primary"
-                      data-testid="review-start"
-                      onClick={() => start(item)}
-                    >
-                      Review
-                    </Button>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button
+                        type="button"
+                        data-testid="review-start"
+                        variant="primary"
+                        onClick={() => start(item)}
+                      >
+                        Refresh
+                      </Button>
+                      <Button
+                        type="button"
+                        disabled={snoozingId === item.nodeId}
+                        onClick={() => void snooze(item)}
+                      >
+                        {snoozingId === item.nodeId ? 'Moving…' : 'Not now'}
+                      </Button>
+                    </div>
                   </div>
                 ))}
               </div>

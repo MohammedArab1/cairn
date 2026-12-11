@@ -1,4 +1,5 @@
 import type { Db } from './sqlite'
+import type { MasteryState } from '../../shared/learning'
 import { parseJson } from './json'
 import { confidenceFrom, statusFrom } from './confidence'
 import { INITIAL_SCHEDULE, nextSchedule } from './scheduler'
@@ -28,6 +29,8 @@ interface NodeRow {
   interval_days: number
   ease: number
   last_result: EvidenceResult | null
+  mastery_state: MasteryState
+  mastery_updated_at: string | null
 }
 
 interface EvidenceRow {
@@ -61,7 +64,9 @@ function mapNode(row: unknown): KnowledgeNode {
     nextReviewAt: item.next_review_at,
     intervalDays: Number(item.interval_days),
     ease: Number(item.ease),
-    lastResult: item.last_result
+    lastResult: item.last_result,
+    masteryState: item.mastery_state ?? 'unknown',
+    masteryUpdatedAt: item.mastery_updated_at ?? null
   }
 }
 
@@ -302,6 +307,14 @@ export function addEvidence(db: Db, input: NewEvidence): Evidence {
         input.nodeId
       )
     }
+
+    const masteryState =
+      input.result === 'pass' ? 'proven' : input.result === 'partial' ? 'practiced' : 'seen'
+    db.prepare('UPDATE nodes SET mastery_state = ?, mastery_updated_at = ? WHERE id = ?').run(
+      masteryState,
+      createdAt,
+      input.nodeId
+    )
 
     db.exec('COMMIT')
 
