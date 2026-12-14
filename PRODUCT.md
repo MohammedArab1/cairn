@@ -96,9 +96,9 @@ The AI generates the questions for the goal. They are always structured:
 - 3–5 questions per goal.
 - 2–6 options per question.
 - One question at a time in the interface, or a short stack.
-- A "not sure" or "something else" option when the list might not fit.
+- A "not sure" option, plus a short "add your own answer" field on every question.
 - The AI proposes an answer or a map, and the learner corrects it.
-- Open-ended input only for the goal itself, or when the learner wants to explain.
+- Free-text input stays short and optional; it is for cases where the generated options do not fit.
 
 Illustrative examples (the AI makes the real ones domain-specific):
 

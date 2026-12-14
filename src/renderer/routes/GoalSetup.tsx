@@ -90,19 +90,21 @@ function mergeSources(...lists: SearchSource[][]): SearchSource[] {
 function OptionChip({
   active,
   onClick,
-  children
+  children,
+  testId = 'goal-option'
 }: {
   active: boolean
   onClick: () => void
   children: React.ReactNode
+  testId?: string
 }): React.JSX.Element {
   return (
     <button
       type="button"
-      data-testid="goal-option"
+      data-testid={testId}
       aria-pressed={active}
       onClick={onClick}
-      className={`rounded-full border px-3 py-1.5 text-sm transition ${
+      className={`max-w-full break-words rounded-full border px-3 py-1.5 text-left text-sm transition ${
         active
           ? 'border-accent bg-accent text-white'
           : 'border-line bg-white text-stone-700 hover:border-stone-300 hover:bg-sand/50'
@@ -110,6 +112,54 @@ function OptionChip({
     >
       {children}
     </button>
+  )
+}
+
+function CustomAnswerInput({
+  question,
+  selected,
+  onAdd
+}: {
+  question: GoalIntakeQuestion
+  selected: string[]
+  onAdd: (answer: string) => void
+}): React.JSX.Element {
+  const [value, setValue] = useState('')
+  const maxReached = question.kind === 'multi' && selected.length >= 8
+
+  function submit(event: React.FormEvent): void {
+    event.preventDefault()
+    const answer = value.trim()
+    if (!answer || maxReached) return
+    onAdd(answer)
+    setValue('')
+  }
+
+  return (
+    <div className="mt-3">
+      <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
+        <input
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          maxLength={240}
+          data-testid="goal-custom-input"
+          aria-label={`Your own answer for: ${question.text}`}
+          placeholder="Add your own answer"
+          disabled={maxReached}
+          className={`${inputClass} flex-1`}
+        />
+        <Button
+          type="submit"
+          data-testid="goal-custom-add"
+          disabled={!value.trim() || maxReached}
+        >
+          Add
+        </Button>
+      </form>
+      {maxReached ? (
+        <p className="mt-1 text-xs text-muted">Remove one selection to add another answer.</p>
+      ) : null}
+    </div>
   )
 }
 
@@ -232,6 +282,27 @@ export default function GoalSetup(): React.JSX.Element {
         ? existing.filter((item) => item !== option)
         : [...existing, option]
       return { ...current, [question.id]: next }
+    })
+  }
+
+  function addCustomAnswer(question: GoalIntakeQuestion, value: string): void {
+    const answer = value.replace(/\s+/g, ' ').trim().slice(0, 240)
+    if (!answer) return
+
+    setAnswers((current) => {
+      const existing = current[question.id] ?? []
+      if (question.kind === 'single') {
+        return { ...current, [question.id]: [answer] }
+      }
+
+      if (
+        existing.length >= 8 ||
+        existing.some((item) => item.toLowerCase() === answer.toLowerCase())
+      ) {
+        return current
+      }
+
+      return { ...current, [question.id]: [...existing, answer] }
     })
   }
 
@@ -503,7 +574,7 @@ export default function GoalSetup(): React.JSX.Element {
         <PageHeader
           eyebrow="Your goal"
           title="A few questions about your goal"
-          description={`About “${intake.goalTitle}”. Tap the answers that fit. The AI will use them to build the map.`}
+          description={`About “${intake.goalTitle}”. Tap the answers that fit, or add your own. The AI will use them to build the map.`}
         />
 
         <div className="space-y-5">
@@ -515,6 +586,9 @@ export default function GoalSetup(): React.JSX.Element {
 
           {intake.questions.map((question) => {
             const selected = answers[question.id] ?? []
+            const customAnswers = selected.filter(
+              (answer) => answer !== 'Not sure' && !question.options.includes(answer)
+            )
             return (
               <section
                 key={question.id}
@@ -546,6 +620,35 @@ export default function GoalSetup(): React.JSX.Element {
                     </OptionChip>
                   ) : null}
                 </div>
+
+                {customAnswers.length > 0 ? (
+                  <div className="mt-3">
+                    <p className="text-[10px] uppercase tracking-[0.1em] text-muted">
+                      Your answer
+                    </p>
+                    <div className="mt-1 flex flex-wrap gap-2">
+                      {customAnswers.map((answer) => (
+                        <OptionChip
+                          key={answer}
+                          testId="goal-custom-answer"
+                          active
+                          onClick={() => selectAnswer(question, answer)}
+                        >
+                          {answer}
+                          <span className="ml-1 text-[9px] uppercase tracking-[0.08em] opacity-70">
+                            yours
+                          </span>
+                        </OptionChip>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                <CustomAnswerInput
+                  question={question}
+                  selected={selected}
+                  onAdd={(answer) => addCustomAnswer(question, answer)}
+                />
               </section>
             )
           })}

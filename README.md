@@ -15,7 +15,7 @@ Before it answers, asks questions, builds a map or plan, or teaches a lesson, Ca
 ## How it works
 
 1. Name a goal in one sentence.
-2. The AI asks 3–5 short questions with options. Answer with taps, not long text.
+2. The AI asks 3–5 short questions with options. Answer with taps, or add your own short answer when none fit.
 3. The AI proposes a goal map: 3–9 areas with current level, target level, and priority.
 4. Mark areas **enough**, **go deeper**, or **not interested**.
 5. Start the next gap as a 2–8 lesson path.

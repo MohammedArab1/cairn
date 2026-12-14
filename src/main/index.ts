@@ -294,6 +294,61 @@ async function runWindowSmoke(window: BrowserWindow): Promise<void> {
           return
         }
 
+        const typedCustomAnswer = await evaluate<boolean>(
+          `(() => {
+            const input = document.querySelector('[data-testid="goal-custom-input"]')
+            if (!(input instanceof HTMLInputElement)) return false
+            const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+            if (!setter) return false
+            setter.call(input, 'Design systems')
+            input.dispatchEvent(new Event('input', { bubbles: true }))
+            return true
+          })()`
+        )
+        if (!typedCustomAnswer) {
+          fail('could not type a custom goal answer')
+          return
+        }
+        const customAddEnabled = await waitFor(
+          `(() => {
+            const button = document.querySelector('[data-testid="goal-custom-add"]')
+            return button instanceof HTMLButtonElement && !button.disabled
+          })()`
+        )
+        if (!customAddEnabled) {
+          fail('custom goal answer button did not become enabled')
+          return
+        }
+        if (!(await clickTestId('goal-custom-add'))) {
+          fail('custom goal answer button not found')
+          return
+        }
+        const customAnswerVisible = await waitFor(
+          `document.querySelector('[data-testid="goal-custom-answer"]') !== null`
+        )
+        if (!customAnswerVisible) {
+          fail('custom goal answer did not render')
+          return
+        }
+        const selectionState = await evaluate<{
+          options: number
+          custom: number
+          labels: string[]
+        }>(
+          `({
+            options: document.querySelectorAll('[data-testid="goal-option"][aria-pressed="true"]').length,
+            custom: document.querySelectorAll('[data-testid="goal-custom-answer"][aria-pressed="true"]').length,
+            labels: [...document.querySelectorAll('[data-testid="goal-option"][aria-pressed="true"]')].map((item) => item.textContent?.trim() ?? '')
+          })`
+        )
+        console.log('goal selections:', JSON.stringify(selectionState))
+        if (selectionState.options < 2 || selectionState.custom < 1) {
+          fail('custom answer replaced the option selections')
+          return
+        }
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await capture('cairn-smoke-goal-custom-answer.png')
+
         const answeredAll = await evaluate<boolean>(
           `(() => {
             const questions = [...document.querySelectorAll('[data-testid="goal-question"]')]
