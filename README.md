@@ -85,6 +85,19 @@ Useful scripts:
 | `npm run dist:win` | Build a Windows `.exe` on Windows |
 | `npm run make:icon` | Regenerate the app icon (macOS tools) |
 
+## Releases
+
+Branch pushes run CI and upload macOS and Windows build artifacts. Pushing a version tag creates a GitHub Release with both installers:
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+The tag must match `package.json` (for example, tag `v0.2.0` requires version `0.2.0`). The release workflow builds a macOS DMG for both Intel and Apple Silicon and a Windows x64 NSIS installer, then publishes them with generated release notes.
+
+Builds are currently unsigned and not notarized. macOS may show a Gatekeeper warning and Windows may show a SmartScreen warning until signing credentials are configured.
+
 ## Data
 
 Everything lives in the OS application-support folder:
